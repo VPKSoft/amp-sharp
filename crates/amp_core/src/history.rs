@@ -52,6 +52,11 @@ impl<T: Clone> History<T> {
         Some(item)
     }
 
+    /// The newest item that isn't undone.
+    pub fn last(&self) -> Option<&T> {
+        self.undo.back()
+    }
+
     pub fn undo_count(&self) -> usize {
         self.undo.len()
     }

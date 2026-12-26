@@ -26,6 +26,40 @@ import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 import type { Locales } from "../../localization/Localization";
 
+/** What to do after the last track of the queue. */
+export type QueueFinishAction = "continue" | "stop" | "pop_stash" | "quit";
+
+/**
+ * The settings of the player.
+ */
+export type PlaybackSettings = {
+    /** Use the shares in the random selection. Otherwise all tracks are equally likely. */
+    biased: boolean;
+    /** Percentages for high-rated, finished, new, and low-rated or skipped tracks. Together 100. */
+    shares: [number, number, number, number];
+    /** The number of last played files that aren't selected, 100 to 500. */
+    memory: number;
+    /** How many percent of the queue gets a new order after each track in stack mode. */
+    stack_random_percentage: number;
+    /** A track is skipped if less than this many percent of it was played. */
+    skipped_percentage: number;
+    /** Stop after this many files in a row that can't be played. */
+    retry_count: number;
+    /** The second one is used if the first one is `pop_stash` and the stash is empty. */
+    queue_finish_actions: [QueueFinishAction, QueueFinishAction];
+    /** Pausing the playback or lowering the volume at certain times of the day. */
+    quiet_hours: {
+        enabled: boolean;
+        /** In the form 23:00. */
+        from: string;
+        to: string;
+        /** Pause the playback instead of lowering the volume. */
+        pause: boolean;
+        /** How many percent the volume is lowered. */
+        volume_percentage: number;
+    };
+};
+
 /**
  * The software settings returned by the Tauri app.
  */
@@ -36,6 +70,8 @@ export type Settings = {
     save_window_state: boolean;
     /** A value indicating whether to use dark mode with the application. */
     dark_mode: boolean;
+    /** The settings of the player. */
+    playback: PlaybackSettings;
     /** A value indicating whether a load error occurred. */
     error: boolean;
     /** An error message if one occurred. */
@@ -49,6 +85,16 @@ const defaultSettings: Settings = {
     locale: "en",
     save_window_state: true,
     dark_mode: false,
+    playback: {
+        biased: true,
+        shares: [45, 30, 20, 5],
+        memory: 100,
+        stack_random_percentage: 30,
+        skipped_percentage: 65,
+        retry_count: 20,
+        queue_finish_actions: ["continue", "continue"],
+        quiet_hours: { enabled: false, from: "23:00", to: "08:00", pause: false, volume_percentage: 30 },
+    },
     error: false,
     error_message: "",
 };

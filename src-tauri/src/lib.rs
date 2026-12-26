@@ -1,6 +1,7 @@
 use config::{get_app_config, get_config_path, set_app_config, AppConfig};
 
 mod config;
+mod player;
 pub mod relaunch;
 
 #[tokio::main]
@@ -17,9 +18,13 @@ pub async fn run() {
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,
+                player::player_command,
+                player::player_state,
             ])
-            .run(tauri::generate_context!())
-            .expect("error while running tauri application");
+            .setup(player::set_up)
+            .build(tauri::generate_context!())
+            .expect("error while running tauri application")
+            .run(player::on_run_event);
     }
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -40,9 +45,13 @@ pub async fn run() {
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,
+                player::player_command,
+                player::player_state,
             ])
-            .run(tauri::generate_context!())
-            .expect("error while running tauri application");
+            .setup(player::set_up)
+            .build(tauri::generate_context!())
+            .expect("error while running tauri application")
+            .run(player::on_run_event);
     }
 }
 
@@ -67,7 +76,12 @@ async fn load_settings(app_handle: tauri::AppHandle) -> AppConfig {
 #[tauri::command(async)]
 async fn save_settings(config: AppConfig, app_handle: tauri::AppHandle) -> bool {
     let cfg_path = get_config_path(&app_handle).await;
-    set_app_config(&cfg_path, config).await
+    let playback = config.playback.clone();
+    let saved = set_app_config(&cfg_path, config).await;
+    if saved {
+        player::apply_settings(&app_handle, playback).await;
+    }
+    saved
 }
 
 /// Starts a watcher that relaunches the application once the update is installed. The frontend
