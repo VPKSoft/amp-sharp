@@ -1,0 +1,11 @@
+[package]
+name = "amp_core"
+version = "0.1.0"
+description = "The playback, queue and search rules of amp#, without user interface, audio or database code"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+rand = "0.10.5"

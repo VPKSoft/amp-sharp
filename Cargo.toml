@@ -1,0 +1,7 @@
+[workspace]
+members = ["src-tauri", "crates/amp_core", "crates/amp_library"]
+resolver = "2"
+
+# The random selection goes through the whole album, which is slow without optimization.
+[profile.dev.package.amp_core]
+opt-level = 2
