@@ -5,6 +5,7 @@ use amp_core::{
     quiet_hours::{QuietHourSettings, QuietMode},
     selection::{SelectionSettings, Shares},
 };
+use amp_library::old_settings::ImportedSettings;
 use serde::{Deserialize, Serialize};
 
 /// What to do after the last track of the queue.
@@ -82,6 +83,29 @@ impl Default for PlaybackSettings {
     }
 }
 
+impl From<&ImportedSettings> for PlaybackSettings {
+    fn from(old: &ImportedSettings) -> Self {
+        let quiet = &old.quiet_hours;
+        let default = QuietHours::default();
+        Self {
+            biased: old.order.selection.biased,
+            stack_random_percentage: old.order.stack_random_percentage,
+            retry_count: old.retry_count,
+            quiet_hours: QuietHours {
+                enabled: quiet.enabled,
+                from: quiet.from.to_string(),
+                to: quiet.to.to_string(),
+                pause: matches!(quiet.mode, QuietMode::Pause),
+                volume_percentage: match quiet.mode {
+                    QuietMode::LowerVolume(percentage) => percentage,
+                    QuietMode::Pause => default.volume_percentage,
+                },
+            },
+            ..Self::default()
+        }
+    }
+}
+
 impl PlaybackSettings {
     pub(crate) fn order(&self, shuffle: bool, stack_mode: bool) -> OrderSettings {
         let range = SelectionSettings::MEMORY_RANGE;
@@ -115,6 +139,21 @@ impl PlaybackSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_settings_of_the_old_version_are_used() {
+        let old = amp_library::old_settings::parse(
+            r#"{"BiasedRandom": false, "StackQueueRandomPercentage": 40, "PlaybackRetryCount": 7,
+                "QuietHours": true, "QuietHoursFrom": "22:05", "QuietHoursTo": "7:30",
+                "QuietHoursVolumePercentage": 60}"#,
+        )
+        .unwrap();
+        let settings = PlaybackSettings::from(&old);
+        assert_eq!(settings.quiet_hours(), old.quiet_hours);
+        assert_eq!(settings.quiet_hours.from, "22:05");
+        assert_eq!(settings.order(true, false), old.order);
+        assert_eq!(settings.retry_count, 7);
+    }
 
     #[test]
     fn missing_and_invalid_values_are_usable() {

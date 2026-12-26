@@ -30,6 +30,9 @@ import * as React from "react";
  */
 export type NotificationType = "success" | "info" | "warning" | "error";
 
+/** This must be the same object always. A new one would change the callback, and the hooks that use it would run on every render. */
+const config = { maxCount: 5 };
+
 /**
  * A custom hook for antd notifications.
  * @returns A context holder for the notifications to be embedded into the JSX and a callback to display notifications.
@@ -38,7 +41,7 @@ const useNotify = (): [
     React.ReactElement<unknown, string | React.JSXElementConstructor<unknown>>,
     (type: NotificationType, title: string | null | undefined | Error, duration?: number) => void,
 ] => {
-    const [api, contextHolder] = notification.useNotification();
+    const [api, contextHolder] = notification.useNotification(config);
 
     const openNotificationWithIcon = React.useCallback(
         (type: NotificationType, title: string | null | undefined | Error, duration?: number) => {

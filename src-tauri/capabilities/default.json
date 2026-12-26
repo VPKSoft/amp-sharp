@@ -26,6 +26,7 @@
     "core:window:allow-destroy",
     "shell:allow-open",
     "process:allow-exit",
+    "dialog:allow-open",
     "shell:default",
     "process:default",
     "os:default"

@@ -49,6 +49,8 @@ pub enum Command {
     Previous,
     /// The position in seconds.
     Seek(f64),
+    /// Moves forward or backward by this many seconds.
+    SeekBy(f64),
     SetVolume(f64),
     SetShuffle(bool),
     SetStackMode(bool),
@@ -324,6 +326,11 @@ impl<A: Audio> Player<A> {
             Command::Seek(position) => {
                 if self.current.is_some() && position.is_finite() {
                     self.audio.seek(position);
+                }
+            }
+            Command::SeekBy(seconds) => {
+                if self.current.is_some() && seconds.is_finite() {
+                    self.audio.seek((self.position() + seconds).max(0.0));
                 }
             }
             Command::SetVolume(volume) => {

@@ -97,6 +97,13 @@ let PreferencesPopup = ({
         [settingsInternal, toggleDarkMode]
     );
 
+    const setShowVisualizer = React.useCallback(
+        (e: CheckboxChangeEvent) => {
+            setSettingsInternal({ ...settingsInternal, show_visualizer: e.target.checked === true });
+        },
+        [settingsInternal]
+    );
+
     // The OK button was clicked.
     const onOkClick = React.useCallback(() => {
         void updateSettings(settingsInternal).then(() => {
@@ -158,6 +165,17 @@ let PreferencesPopup = ({
                                 <Checkbox
                                     checked={settingsInternal.dark_mode}
                                     onChange={setDarkMode}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("showVisualizer")}</div>
+                            </td>
+                            <td>
+                                <Checkbox
+                                    checked={settingsInternal.show_visualizer}
+                                    onChange={setShowVisualizer}
                                 />
                             </td>
                         </tr>

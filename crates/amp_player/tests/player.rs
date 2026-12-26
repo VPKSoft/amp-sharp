@@ -357,6 +357,10 @@ async fn pausing_and_continuing() {
     test.send(Command::Seek(50.0)).await;
     test.send(Command::Seek(f64::NAN)).await;
     assert_eq!(test.player.position(), 50.0);
+    test.send(Command::SeekBy(-5.0)).await;
+    assert_eq!(test.player.position(), 45.0);
+    test.send(Command::SeekBy(-100.0)).await;
+    assert_eq!(test.player.position(), 0.0);
     assert_eq!(test.output.lock().unwrap().opened, ["a"]);
 }
 

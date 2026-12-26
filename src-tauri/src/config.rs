@@ -1,9 +1,49 @@
 use std::path::PathBuf;
 
+use amp_core::track_name::{NameSettings, Template};
+use amp_library::old_settings::ImportedSettings;
 use amp_player::PlaybackSettings;
 use serde_derive::{Deserialize, Serialize};
 use tauri::Manager;
 use tokio::fs;
+
+/// How the names of the tracks are formed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NameConfig {
+    /// For example `{artist} - {title}`.
+    template: String,
+    /// Shorter names are replaced with the file name.
+    minimum_length: usize,
+    /// Names without letters are replaced with the file name.
+    require_letters: bool,
+}
+
+impl From<&NameSettings> for NameConfig {
+    fn from(settings: &NameSettings) -> Self {
+        Self {
+            template: settings.template.source().to_string(),
+            minimum_length: settings.minimum_length,
+            require_letters: settings.require_letters,
+        }
+    }
+}
+
+impl Default for NameConfig {
+    fn default() -> Self {
+        Self::from(&NameSettings::default())
+    }
+}
+
+impl NameConfig {
+    pub fn settings(&self) -> NameSettings {
+        NameSettings {
+            template: Template::parse(&self.template),
+            minimum_length: self.minimum_length,
+            require_letters: self.require_letters,
+        }
+    }
+}
 
 /// The software settings.
 ///
@@ -20,6 +60,10 @@ pub struct AppConfig {
     dark_mode: bool,
     /// The settings of the player.
     pub playback: PlaybackSettings,
+    /// How the names of the tracks are formed.
+    pub names: NameConfig,
+    /// A value indicating whether to show the visualizer.
+    show_visualizer: bool,
     /// A value indicating whether a load error occurred.
     error: bool,
     /// An error message if one occurred.
@@ -36,11 +80,25 @@ impl ::std::default::Default for AppConfig {
             error_message: "".to_string(),
             dark_mode: false,
             playback: PlaybackSettings::default(),
+            names: NameConfig::default(),
+            show_visualizer: true,
         }
     }
 }
 
 impl AppConfig {
+    /// Takes the settings of the .NET version.
+    pub fn import(&mut self, old: &ImportedSettings) {
+        // The old locales can have a region, such as fi-FI.
+        let language = old.locale.split('-').next().unwrap_or_default();
+        if ["en", "fi"].contains(&language) {
+            self.locale = language.to_string();
+        }
+        self.playback = PlaybackSettings::from(old);
+        self.names = NameConfig::from(&old.names);
+        self.show_visualizer = old.show_visualizer;
+    }
+
     /// Creates a new AppConfig with the given error message and config path.
     /// # Arguments
     ///
@@ -53,10 +111,7 @@ impl AppConfig {
         Self {
             error_message: format!("{}: '{}'", emsg, cfg_path),
             error: true,
-            locale: "en".to_string(),
-            save_window_state: true,
-            dark_mode: false,
-            playback: PlaybackSettings::default(),
+            ..Self::default()
         }
     }
 }

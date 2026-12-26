@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use amp_core::{memory::Memory, queue::Queue, AlbumTrackId, TrackId};
+use amp_core::{memory::Memory, queue::Queue, search::Query, AlbumTrackId, TrackId};
 use amp_library::{
     backup::{back_up, restore, Files},
     files::FileState,
@@ -689,4 +689,32 @@ async fn an_unusable_backup_changes_nothing() {
         .path()
         .join("library.before-restore.sqlite")
         .exists());
+}
+
+#[tokio::test]
+async fn the_search_covers_names_files_and_dates() {
+    let test = Test::new().await;
+    let album = test.album(&["first song.mp3", "second.mp3"]).await;
+    let tracks = test.library.album_tracks(album).await.unwrap();
+    let renamed = tracks.iter().find(|t| t.path.ends_with("second.mp3"));
+    let renamed = renamed.unwrap();
+    let library = &test.library;
+    library
+        .rename_track(renamed.track_id, Some("My Favourite"))
+        .await
+        .unwrap();
+    // This has no file, so it has no date.
+    fs::remove_file(test.path("second.mp3")).unwrap();
+
+    let searchable = test.library.searchable_tracks(album).await.unwrap();
+    let found = |text: &str| {
+        let query = Query::parse(text);
+        let found = searchable.iter().filter(|(_, track)| query.matches(track));
+        found.map(|(id, _)| *id).collect::<Vec<_>>()
+    };
+    assert_eq!(found("").len(), 2);
+    assert_eq!(found("favourite MY"), [renamed.id]);
+    assert_eq!(found("song").len(), 1);
+    assert_eq!(found(">2020-01-01").len(), 1);
+    assert_eq!(found("<2020-01-01").len(), 0);
 }

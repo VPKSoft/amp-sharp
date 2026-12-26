@@ -2,13 +2,16 @@
 
 use std::path::Path;
 
-use amp_core::{memory::Memory, queue::Queue, selection::Candidate, AlbumTrackId, TrackId};
+use amp_core::{
+    memory::Memory, queue::Queue, search::Searchable, selection::Candidate, AlbumTrackId, TrackId,
+};
+use jiff::civil::Date;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
     Row, SqliteConnection, SqlitePool,
 };
 
-use crate::{files::FileState, Result};
+use crate::{blocking, files::FileState, Result};
 
 #[derive(Debug, Clone)]
 pub struct Library {
@@ -83,6 +86,14 @@ pub struct SavedQueue {
     pub name: String,
     pub created_at: String,
     pub track_count: i64,
+}
+
+/// The day when the file was created, in local time.
+fn created_date(path: &Path) -> Option<Date> {
+    let metadata = path.metadata().ok()?;
+    // Some file systems don't have the time of creation.
+    let created = metadata.created().or_else(|_| metadata.modified()).ok()?;
+    Some(jiff::ZonedDateTime::try_from(created).ok()?.date())
 }
 
 impl Library {
@@ -239,6 +250,40 @@ impl Library {
         }
         transaction.commit().await?;
         Ok(())
+    }
+
+    /// The information that the search covers for each track of the album.
+    pub async fn searchable_tracks(
+        &self,
+        album_id: i64,
+    ) -> Result<Vec<(AlbumTrackId, Searchable)>> {
+        let rows = sqlx::query(
+            "SELECT album_track.id AS id, path, artist, album, title, track_number, custom_name,
+                 lyrics, year, tags
+             FROM album_track JOIN track ON track.id = track_id WHERE album_id = ?",
+        )
+        .bind(album_id)
+        .fetch_all(&self.pool)
+        .await?;
+        // The dates are read from the files.
+        blocking(move || {
+            rows.iter()
+                .map(|row| {
+                    let mut fields = [None; 7];
+                    for (index, field) in fields.iter_mut().enumerate() {
+                        *field = row.try_get::<Option<&str>, _>(index + 1)?;
+                    }
+                    let track = Searchable::new(
+                        fields,
+                        row.try_get("year")?,
+                        row.try_get("tags")?,
+                        created_date(Path::new(row.try_get::<&str, _>("path")?)),
+                    );
+                    Ok((AlbumTrackId(row.try_get("id")?), track))
+                })
+                .collect()
+        })
+        .await
     }
 
     /// Sets the rating of the tracks, 0 to 1000, or `None` to remove it.

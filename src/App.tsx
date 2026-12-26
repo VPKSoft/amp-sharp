@@ -5,6 +5,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import "./App.css";
+import { MainPage } from "./components/app/MainPage";
 import { WindowTitle } from "./components/app/WindowTitle";
 import { AboutPopup } from "./components/popups/AboutPopup";
 import { PreferencesPopup } from "./components/popups/PreferencesPopup";
@@ -111,6 +112,10 @@ let App = ({ className, id }: AppProps) => {
         }
     }, []);
 
+    const onSettingsChanged = React.useCallback(() => {
+        void reloadSettings();
+    }, [reloadSettings]);
+
     const onPreferencesClose = React.useCallback(() => {
         setPreferencesVisible(false);
         void reloadSettings().then(reloaded => {
@@ -175,7 +180,14 @@ let App = ({ className, id }: AppProps) => {
                 id={id}
                 className={classNames("App", className)}
             >
-                <h1>{appTitle}</h1>
+                <MainPage
+                    id="main-page"
+                    showVisualizer={settings.show_visualizer}
+                    popupVisible={aboutPopupVisible || preferencesVisible || drawerVisible}
+                    notification={notification}
+                    onSettingsChanged={onSettingsChanged}
+                    translate={translate}
+                />
             </div>
             <AboutPopup
                 id="about-popup"

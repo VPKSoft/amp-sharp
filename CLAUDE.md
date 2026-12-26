@@ -9,6 +9,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm run tauri dev`: run the app (starts Vite on port 1420 itself). Stop it by closing the window or with Ctrl+C; killing the Tauri CLI process orphans Vite and the next start fails with "Found another Vite dev process for this project". `npm run stop-dev` cleans that up.
 - `npm run build`: type check (`tsc`) and build the frontend into `dist/`. `npx tsc --noEmit` only type checks.
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
+- `npm test`: the frontend tests (Vitest). `cargo test --workspace`: the Rust tests.
 - `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles.
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `cargo test`: the only tests are Rust unit tests; there is no frontend test runner. Single test: `cargo test -p amp --lib relaunch::tests::watcher_arguments_are_read`.
@@ -35,12 +36,23 @@ If `npm run lint` fails with "Found a nested root configuration", a git worktree
 - Often changing values (volume, album, shuffle, stack mode) are in `state.json`, not in the settings.
 - `cargo run --release -p amp_player --example session -- <copy of library.sqlite> <album id> <minutes>` plays unattended and muted. It changes the counters, so use a copy.
 
+### Main window
+
+`MainPage.tsx` owns the search, the selection, the shown queue and the keys. The other parts (`PlayerBar`, `TrackList`, `Visualizer`, `StatusBar`) get their data from it.
+
+- `src/utilities/Keyboard.ts` decides what each key does, and `MainPage` has the only key listener. Add shortcuts there with a test, not to components. The shortcuts are the same as in the old version.
+- Buttons and sliders give the focus back to the track list, so that the keys always work there.
+- `src-tauri/src/library.rs` has the commands for the library. All tracks of an album are sent once as small rows, so don't add images, lyrics or tags to `TrackRow`. The search runs in Rust.
+- After changing the library, call `library::changed`: it empties the search cache and sends `library-changed`. If the change affects playback, also send `Command::Reload`.
+- The playback position changes four times a second, so only `PlayerBar` listens to it. The frames of the visualizer (`crates/amp_player/src/spectrum.rs`) go directly to the canvas.
+- To test with real data without touching the user's library, build with another identifier: `npx tauri build --no-bundle --config '{"identifier":"net.vpksoft.amp.test"}'`.
+
 ### Settings
 
 Settings live in one `config.json` in the app config directory, accessed only through the `load_settings` / `save_settings` commands. Don't cache them in local storage (an earlier cache shadowed the file).
 
 Adding a setting touches all of these:
-- `AppConfig` in `src-tauri/src/config.rs`: the field, `Default` and `AppConfig::error`. `#[serde(default)]` lets older config files load.
+- `AppConfig` in `src-tauri/src/config.rs`: the field and `Default`. `#[serde(default)]` lets older config files load.
 - The `Settings` type and `defaultSettings` in `src/utilities/app/Settings.ts`. Names are snake_case on both sides and the defaults must match the Rust ones.
 - `PreferencesPopup.tsx` for the UI, and `src/localization/*/` for its label.
 

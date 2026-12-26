@@ -60,6 +60,16 @@ export type PlaybackSettings = {
     };
 };
 
+/** How the names of the tracks are formed. */
+export type NameSettings = {
+    /** For example `{artist} - {title}`. */
+    template: string;
+    /** Shorter names are replaced with the file name. */
+    minimum_length: number;
+    /** Names without letters are replaced with the file name. */
+    require_letters: boolean;
+};
+
 /**
  * The software settings returned by the Tauri app.
  */
@@ -72,6 +82,10 @@ export type Settings = {
     dark_mode: boolean;
     /** The settings of the player. */
     playback: PlaybackSettings;
+    /** How the names of the tracks are formed. */
+    names: NameSettings;
+    /** A value indicating whether to show the visualizer. */
+    show_visualizer: boolean;
     /** A value indicating whether a load error occurred. */
     error: boolean;
     /** An error message if one occurred. */
@@ -95,6 +109,8 @@ const defaultSettings: Settings = {
         queue_finish_actions: ["continue", "continue"],
         quiet_hours: { enabled: false, from: "23:00", to: "08:00", pause: false, volume_percentage: 30 },
     },
+    names: { template: "{artist} - {album} - ({track:00}) {title}", minimum_length: 5, require_letters: true },
+    show_visualizer: true,
     error: false,
     error_message: "",
 };
