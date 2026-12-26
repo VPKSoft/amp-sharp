@@ -81,10 +81,9 @@ impl Library {
 
     /// Checks which files exist, and returns the paths of the missing ones.
     pub async fn check_files(&self) -> Result<Vec<String>> {
-        let mut transaction = self.pool().begin().await?;
-        let missing = check_files(&mut transaction).await?;
-        transaction.commit().await?;
-        Ok(missing)
+        // Without a transaction, because checking a large library takes time and the player must be
+        // able to save meanwhile.
+        check_files(&mut *self.pool().acquire().await?).await
     }
 }
 

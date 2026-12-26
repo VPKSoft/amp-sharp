@@ -1,7 +1,23 @@
 [workspace]
-members = ["src-tauri", "crates/amp_core", "crates/amp_library"]
+members = ["src-tauri", "crates/amp_core", "crates/amp_library", "crates/amp_player"]
 resolver = "2"
 
 # The random selection goes through the whole album, which is slow without optimization.
 [profile.dev.package.amp_core]
+opt-level = 2
+
+# Decoding without optimization can be too slow for continuous sound.
+[profile.dev.package.rodio]
+opt-level = 2
+[profile.dev.package.symphonia-core]
+opt-level = 2
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 2
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 2
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 2
+[profile.dev.package.symphonia-codec-alac]
+opt-level = 2
+[profile.dev.package.symphonia-codec-vorbis]
 opt-level = 2

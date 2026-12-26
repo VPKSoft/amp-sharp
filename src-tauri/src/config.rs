@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use amp_player::PlaybackSettings;
 use serde_derive::{Deserialize, Serialize};
 use tauri::Manager;
 use tokio::fs;
@@ -17,6 +18,8 @@ pub struct AppConfig {
     save_window_state: bool,
     /// A value indicating whether to use dark mode with the application.
     dark_mode: bool,
+    /// The settings of the player.
+    pub playback: PlaybackSettings,
     /// A value indicating whether a load error occurred.
     error: bool,
     /// An error message if one occurred.
@@ -32,6 +35,7 @@ impl ::std::default::Default for AppConfig {
             error: false,
             error_message: "".to_string(),
             dark_mode: false,
+            playback: PlaybackSettings::default(),
         }
     }
 }
@@ -52,6 +56,7 @@ impl AppConfig {
             locale: "en".to_string(),
             save_window_state: true,
             dark_mode: false,
+            playback: PlaybackSettings::default(),
         }
     }
 }

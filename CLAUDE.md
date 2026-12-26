@@ -25,6 +25,16 @@ If `npm run lint` fails with "Found a nested root configuration", a git worktree
 
 `crates/amp_library` has the SQLite database (`sqlx`), backup and restore, and the import of the data of the .NET version (amp-multi). It must not depend on Tauri or audio. Change the schema only by adding a file to `migrations/`; never edit a migration that has been released. The import must never write to the old data.
 
+### Player
+
+`crates/amp_player` plays the music. It must not depend on Tauri.
+
+- `player.rs` is the logic. It runs as one task, gets `Command`s and publishes `State`, the position and `Notice`s. It plays through the `Audio` trait, so `tests/player.rs` tests it with a simulated output.
+- `engine.rs` is the real output (rodio) on its own thread. Don't use `rodio::Player::try_seek` (it can hang when the device is gone) or cpal's virtual default device (it can't be opened again after the default changes).
+- `src-tauri/src/player.rs` connects it to the frontend: the commands `player_command` and `player_state`, and the events `player-state`, `player-position` and `player-notice`. A command returns before it has taken effect, so show the state from the events.
+- Often changing values (volume, album, shuffle, stack mode) are in `state.json`, not in the settings.
+- `cargo run --release -p amp_player --example session -- <copy of library.sqlite> <album id> <minutes>` plays unattended and muted. It changes the counters, so use a copy.
+
 ### Settings
 
 Settings live in one `config.json` in the app config directory, accessed only through the `load_settings` / `save_settings` commands. Don't cache them in local storage (an earlier cache shadowed the file).
