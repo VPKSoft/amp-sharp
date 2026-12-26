@@ -27,6 +27,7 @@
     "shell:allow-open",
     "process:allow-exit",
     "dialog:allow-open",
+    "dialog:allow-save",
     "shell:default",
     "process:default",
     "os:default"

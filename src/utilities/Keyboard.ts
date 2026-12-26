@@ -34,6 +34,8 @@ export type KeyAction =
               | "quit"
               | "remove"
               | "rename"
+              | "savedQueues"
+              | "saveQueue"
               | "scrambleQueue"
               | "selectAll"
               | "showAll"
@@ -41,12 +43,15 @@ export type KeyAction =
               | "toggleAlternateQueueView"
               | "togglePause"
               | "toggleQueueView"
+              | "trackInfo"
               /** Does nothing. It only prevents what the browser would do, such as reloading or printing. */
               | "block";
       };
 
 const functionKeys: Partial<Record<string, KeyAction>> = {
     F2: { type: "rename" },
+    F3: { type: "savedQueues" },
+    F4: { type: "trackInfo" },
     F6: { type: "toggleQueueView" },
     F7: { type: "scrambleQueue" },
     F8: { type: "toggleAlternateQueueView" },
@@ -59,6 +64,7 @@ const commandKeys: Partial<Record<string, KeyAction>> = {
     f: { type: "focusSearch" },
     p: { type: "popStash" },
     q: { type: "quit" },
+    s: { type: "saveQueue" },
     t: { type: "stashQueue" },
 };
 

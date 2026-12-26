@@ -64,6 +64,12 @@ pub struct AppConfig {
     pub names: NameConfig,
     /// A value indicating whether to show the visualizer.
     show_visualizer: bool,
+    /// A value indicating whether to show the cover image of the playing track.
+    show_image: bool,
+    /// A value indicating whether to show the ratings in the track list.
+    show_rating: bool,
+    /// The columns of the track list from left to right.
+    columns: Vec<String>,
     /// A value indicating whether a load error occurred.
     error: bool,
     /// An error message if one occurred.
@@ -82,6 +88,11 @@ impl ::std::default::Default for AppConfig {
             playback: PlaybackSettings::default(),
             names: NameConfig::default(),
             show_visualizer: true,
+            show_image: true,
+            show_rating: true,
+            columns: ["name", "rating", "queue", "alternate"]
+                .map(String::from)
+                .to_vec(),
         }
     }
 }

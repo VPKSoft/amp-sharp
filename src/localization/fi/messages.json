@@ -6,5 +6,13 @@
     "seekFailed": "Tässä tiedostossa ei voi siirtyä siihen kohtaan.",
     "outputLost": "Äänilaitetta ei ole: {{error}}",
     "libraryError": "Kirjastoa ei voi käyttää: {{error}}",
-    "importFailed": "Tuonti epäonnistui: {{error}}"
+    "importFailed": "Tuonti epäonnistui: {{error}}",
+    "backUpDone": "Varmuuskopio tallennettiin tiedostoon {{file}}",
+    "backUpFailed": "Varmuuskopiointi epäonnistui: {{error}}",
+    "restoreDone": "Varmuuskopio palautettiin.",
+    "restoreFailed": "Palautus epäonnistui: {{error}}",
+    "queueSaved": "Jono tallennettiin.",
+    "queueEmpty": "Jono on tyhjä.",
+    "operationFailed": "Epäonnistui: {{error}}",
+    "saved": "Tallennettu."
 }

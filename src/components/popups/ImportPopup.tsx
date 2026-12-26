@@ -6,11 +6,14 @@ import { styled } from "styled-components";
 import type { LocalizeFunction } from "../../localization/Localization";
 import { getImportSource, type ImportReport, importLibrary } from "../../utilities/app/Library";
 import type { CommonProps } from "../Types";
+import { FileList } from "../wrappers/FileList";
 
 /**
  * The props for the {@link ImportPopup} component.
  */
 type ImportPopupProps = {
+    /** The library already has albums, which the import replaces. */
+    replaces: boolean;
     /** Called after the library and the settings have changed. */
     onImported: () => void;
     onClose: () => void;
@@ -22,7 +25,7 @@ type ImportPopupProps = {
  * @param param0 The component props: {@link ImportPopupProps}.
  * @returns A component.
  */
-let ImportPopup = ({ className, id, onImported, onClose, translate }: ImportPopupProps) => {
+let ImportPopup = ({ className, id, replaces, onImported, onClose, translate }: ImportPopupProps) => {
     const [source, setSource] = React.useState<string | null>(null);
     const [running, setRunning] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
@@ -116,6 +119,14 @@ let ImportPopup = ({ className, id, onImported, onClose, translate }: ImportPopu
                         description={translate("importRunning")}
                     >
                         <p>{translate("importInfo")}</p>
+                        {/* The library changes during the import. */}
+                        {replaces && !running && (
+                            <Alert
+                                id={`${id}-replaces`}
+                                type="warning"
+                                title={translate("importReplace")}
+                            />
+                        )}
                         {source && <p>{translate("importFound", undefined, { folder: source }, false)}</p>}
                         {error && (
                             <Alert
@@ -160,33 +171,6 @@ ImportPopup = styled(ImportPopup)`
         gap: 8px;
         margin-top: 16px;
     }
-    ul {
-        max-height: 160px;
-        overflow-y: auto;
-        overflow-wrap: anywhere;
-        font-size: 12px;
-    }
 `;
-
-type FileListProps = {
-    title: string;
-    files: string[];
-} & CommonProps;
-
-/** Files that can be opened to view, or nothing if there are none. */
-const FileList = ({ className, id, title, files }: FileListProps) =>
-    files.length === 0 ? null : (
-        <details
-            id={id}
-            className={className}
-        >
-            <summary>{title}</summary>
-            <ul>
-                {files.map(file => (
-                    <li key={file}>{file}</li>
-                ))}
-            </ul>
-        </details>
-    );
 
 export { ImportPopup };

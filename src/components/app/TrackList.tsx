@@ -1,3 +1,6 @@
+import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import classNames from "classnames";
 import * as React from "react";
@@ -5,6 +8,7 @@ import { styled } from "styled-components";
 import { useAntdToken } from "../../context/AntdThemeContext";
 import type { LocalizeFunction } from "../../localization/Localization";
 import type { Track } from "../../utilities/app/Library";
+import type { Column } from "../../utilities/Columns";
 import type { Selection } from "../../utilities/Selection";
 import type { CommonProps } from "../Types";
 import { RatingStars } from "../wrappers/RatingStars";
@@ -22,9 +26,12 @@ type TrackListProps = {
     /** The id of the track that is playing. */
     currentId: number | null;
     ratingSort: RatingSort;
+    /** The shown columns from left to right. */
+    columns: Column[];
     /** Receives the functions for controlling the list. */
     controls: React.Ref<TrackListControls>;
     onSort: () => void;
+    onMoveColumn: (column: Column, to: Column) => void;
     onSelect: (id: number, toggle: boolean, extend: boolean) => void;
     onPlay: (id: number) => void;
     translate: LocalizeFunction;
@@ -44,14 +51,18 @@ let TrackList = ({
     selection,
     currentId,
     ratingSort,
+    columns,
     controls,
     onSort,
+    onMoveColumn,
     onSelect,
     onPlay,
     translate,
 }: TrackListProps) => {
     const scrollRef = React.useRef<HTMLDivElement | null>(null);
     const { token } = useAntdToken();
+    // A click without moving sorts the list.
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
     const positions = React.useMemo(() => getPositions(queue), [queue]);
     const alternatePositions = React.useMemo(() => getPositions(alternateQueue), [alternateQueue]);
 
@@ -86,30 +97,52 @@ let TrackList = ({
             className={classNames("TrackList", className)}
             style={colors}
         >
-            <div className="TrackList-header">
-                <span className="TrackList-name">{translate("trackName")}</span>
-                <button
-                    id={`${id}-sort`}
-                    type="button"
-                    className="TrackList-rating"
-                    onMouseDown={keepFocus}
-                    onClick={onSort}
+            <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={({ active, over }) => {
+                    if (over && active.id !== over.id) {
+                        onMoveColumn(active.id as Column, over.id as Column);
+                    }
+                }}
+            >
+                <SortableContext
+                    items={columns}
+                    strategy={horizontalListSortingStrategy}
                 >
-                    {translate("rating")} {sortMarks[ratingSort]}
-                </button>
-                <span
-                    className="TrackList-queue"
-                    title={translate("queueColumn")}
-                >
-                    Q
-                </span>
-                <span
-                    className="TrackList-queue"
-                    title={translate("alternateQueueColumn")}
-                >
-                    *
-                </span>
-            </div>
+                    <div
+                        id={`${id}-header`}
+                        className="TrackList-header"
+                    >
+                        {columns.map(column => (
+                            <HeaderCell
+                                key={column}
+                                id={`${id}-column-${column}`}
+                                column={column}
+                            >
+                                {column === "rating" ? (
+                                    <button
+                                        id={`${id}-sort`}
+                                        type="button"
+                                        onMouseDown={keepFocus}
+                                        onClick={onSort}
+                                    >
+                                        {translate("rating")} {sortMarks[ratingSort]}
+                                    </button>
+                                ) : column === "name" ? (
+                                    translate("trackName")
+                                ) : (
+                                    <span
+                                        title={translate(column === "queue" ? "queueColumn" : "alternateQueueColumn")}
+                                    >
+                                        {column === "queue" ? "Q" : "*"}
+                                    </span>
+                                )}
+                            </HeaderCell>
+                        ))}
+                    </div>
+                </SortableContext>
+            </DndContext>
             <div
                 id={`${id}-rows`}
                 ref={scrollRef}
@@ -143,20 +176,43 @@ let TrackList = ({
                                 onClick={event => onSelect(track.id, event.ctrlKey || event.metaKey, event.shiftKey)}
                                 onDoubleClick={() => onPlay(track.id)}
                             >
-                                <span
-                                    className="TrackList-name"
-                                    title={track.name}
-                                >
-                                    {track.name}
-                                </span>
-                                <span className="TrackList-rating">
-                                    <RatingStars
-                                        id={`${id}-rating-${track.id}`}
-                                        rating={track.rating}
-                                    />
-                                </span>
-                                <span className="TrackList-queue">{positions.get(track.id)}</span>
-                                <span className="TrackList-queue">{alternatePositions.get(track.id)}</span>
+                                {columns.map(column => {
+                                    switch (column) {
+                                        case "name":
+                                            return (
+                                                <span
+                                                    key={column}
+                                                    className="TrackList-name"
+                                                    title={track.name}
+                                                >
+                                                    {track.name}
+                                                </span>
+                                            );
+                                        case "rating":
+                                            return (
+                                                <span
+                                                    key={column}
+                                                    className="TrackList-rating"
+                                                >
+                                                    <RatingStars
+                                                        id={`${id}-rating-${track.id}`}
+                                                        rating={track.rating}
+                                                    />
+                                                </span>
+                                            );
+                                        default:
+                                            return (
+                                                <span
+                                                    key={column}
+                                                    className={`TrackList-${column}`}
+                                                >
+                                                    {(column === "queue" ? positions : alternatePositions).get(
+                                                        track.id
+                                                    )}
+                                                </span>
+                                            );
+                                    }
+                                })}
                             </div>
                         );
                     })}
@@ -244,7 +300,8 @@ TrackList = styled(TrackList)`
         width: 90px;
         flex: none;
     }
-    .TrackList-queue {
+    .TrackList-queue,
+    .TrackList-alternate {
         width: 40px;
         flex: none;
         text-align: right;
@@ -256,6 +313,24 @@ TrackList = styled(TrackList)`
         opacity: 0.6;
     }
 `;
+
+type HeaderCellProps = React.PropsWithChildren<{ column: Column }> & CommonProps;
+
+/** The title of a column. It can be dragged to another place. */
+const HeaderCell = ({ id, column, children }: HeaderCellProps) => {
+    const { listeners, setNodeRef, transform, transition } = useSortable({ id: column });
+    return (
+        <span
+            id={id}
+            ref={setNodeRef}
+            className={`TrackList-${column}`}
+            style={{ transform: CSS.Translate.toString(transform), transition, touchAction: "none" }}
+            {...listeners}
+        >
+            {children}
+        </span>
+    );
+};
 
 type RatingSort = "none" | "ascending" | "descending";
 

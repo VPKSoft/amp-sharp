@@ -12,7 +12,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm test`: the frontend tests (Vitest). `cargo test --workspace`: the Rust tests.
 - `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles.
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
-- `cargo test`: the only tests are Rust unit tests; there is no frontend test runner. Single test: `cargo test -p amp --lib relaunch::tests::watcher_arguments_are_read`.
+- Single Rust test: `cargo test -p amp --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
 
@@ -25,6 +25,10 @@ If `npm run lint` fails with "Found a nested root configuration", a git worktree
 ### Library
 
 `crates/amp_library` has the SQLite database (`sqlx`), backup and restore, and the import of the data of the .NET version (amp-multi). It must not depend on Tauri or audio. Change the schema only by adding a file to `migrations/`; never edit a migration that has been released. The import must never write to the old data.
+
+- `tags.rs` reads and writes the tags in the files. Writing changes a copy in the same folder, checks it and then replaces the file. Keep these checks: the files are the user's music. Read-only files are refused, never unprotected.
+- `scan.rs` has the slow tasks (adding music, updating tags, copying a queue). They report their progress and can be cancelled; a cancelled task changes nothing in the library.
+- After changing `tags.rs`, run `cargo run --release -p amp_player --example tag_check -- <folder with copies of music>`. It changes the files, so never give it originals.
 
 ### Player
 
@@ -45,7 +49,16 @@ If `npm run lint` fails with "Found a nested root configuration", a git worktree
 - `src-tauri/src/library.rs` has the commands for the library. All tracks of an album are sent once as small rows, so don't add images, lyrics or tags to `TrackRow`. The search runs in Rust.
 - After changing the library, call `library::changed`: it empties the search cache and sends `library-changed`. If the change affects playback, also send `Command::Reload`.
 - The playback position changes four times a second, so only `PlayerBar` listens to it. The frames of the visualizer (`crates/amp_player/src/spectrum.rs`) go directly to the canvas.
+- The dialogs are in `src/components/popups/`. `MainPage` shows them from its `dialog` state, and the menu runs its `runAction` through `MainPageControls`. While a dialog is open, `popupOpen` must be true, so that the keys don't reach the list.
+- `src-tauri/src/tools.rs` has the slow tasks, backup and restore. Only one task runs at a time. Show the progress with `useTask` and `TaskStatus`.
+- Restoring or importing replaces the whole library: `replace_library` stops the player, changes the files and starts it again with `player-restarted`. The previous library stays as `library.before-restore.sqlite`.
+- Dragging uses `@dnd-kit`. The drag and drop of HTML5 doesn't work in Tauri on Windows.
+- `src/utilities/Shares.ts` must work like `Shares::set` in `amp_core`.
 - To test with real data without touching the user's library, build with another identifier: `npx tauri build --no-bundle --config '{"identifier":"net.vpksoft.amp.test"}'`.
+
+### Command line
+
+`src-tauri/src/command_line.rs` reads the options (`--backup`, `--restore`, `--help`, `--version`) before Tauri starts. The problems of the backup and restore are shown in the window (`startup_problems`).
 
 ### Settings
 

@@ -10,7 +10,7 @@ use amp_core::{quiet_hours::TimeOfDay, AlbumTrackId, TrackId};
 use amp_library::{AlbumTrack, Library, QueueKind};
 use amp_player::{
     start, Audio, AudioEvent, Command, Notice, PlaybackSettings, Player, QueueEdit,
-    QueueFinishAction, QuietHours,
+    QueueFinishAction, QueuePlacement, QuietHours,
 };
 use tempfile::TempDir;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
@@ -473,6 +473,36 @@ async fn the_queue_continues_with_the_album() {
         assert_eq!(test.playing().as_deref(), Some(name));
     }
     assert_eq!(test.saved_queue(QueueKind::Main).await, 0);
+}
+
+#[tokio::test]
+async fn a_saved_queue_goes_to_its_place() {
+    use QueuePlacement::*;
+    for (placement, expected) in [
+        (Replace, ["c", "a"].as_slice()),
+        (Start, &["c", "a", "b"]),
+        (End, &["a", "b", "c"]),
+    ] {
+        let mut test = Test::new(&["a", "b", "c"], Default::default()).await;
+        let album = test.player.state().album_id.unwrap();
+        test.queue(&["c", "a"]).await;
+        let queue = test.library.queue(album, QueueKind::Main).await.unwrap();
+        let saved = test.library.create_saved_queue(album, "Saved", &queue);
+        let saved = saved.await.unwrap();
+        test.send(Command::EditQueue(
+            QueueKind::Main,
+            QueueEdit::Clear,
+            vec![],
+        ))
+        .await;
+        test.queue(&["a", "b"]).await;
+        test.send(Command::QueueSaved(saved, placement)).await;
+        let mut ids = Vec::new();
+        for name in expected {
+            ids.push(test.id(name).await.0);
+        }
+        assert_eq!(test.player.state().queue, ids, "{placement:?}");
+    }
 }
 
 #[tokio::test]

@@ -11,6 +11,9 @@ const ctrl = { ctrlKey: true };
 describe("in the track list", () => {
     it("has the shortcuts of the old version", () => {
         expect(press("F2")).toEqual({ type: "rename" });
+        expect(press("F3")).toEqual({ type: "savedQueues" });
+        expect(press("F4")).toEqual({ type: "trackInfo" });
+        expect(press("s", ctrl)).toEqual({ type: "saveQueue" });
         expect(press("F6")).toEqual({ type: "toggleQueueView" });
         expect(press("F7")).toEqual({ type: "scrambleQueue" });
         expect(press("F8")).toEqual({ type: "toggleAlternateQueueView" });
