@@ -20,7 +20,11 @@ use rodio::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::{decode::open_file, Audio, AudioEvent};
+use crate::{
+    decode::open_file,
+    spectrum::{Spectrum, Tap},
+    Audio, AudioEvent,
+};
 
 /// How often the end of the file is checked.
 const POLL: Duration = Duration::from_millis(50);
@@ -44,6 +48,7 @@ pub struct Engine {
     /// The position in seconds as the bits of an `f64`.
     position: Arc<AtomicU64>,
     underruns: Arc<AtomicU32>,
+    spectrum: Spectrum,
 }
 
 impl Engine {
@@ -51,11 +56,13 @@ impl Engine {
         let (commands, receiver) = channel();
         let position = Arc::new(AtomicU64::new(0));
         let underruns = Arc::new(AtomicU32::new(0));
+        let spectrum = Spectrum::start();
         let mut worker = Worker {
             stream_errors: channel().0,
             events,
             position: position.clone(),
             underruns: underruns.clone(),
+            spectrum: spectrum.clone(),
             output: None,
             stream: 0,
             output_lost: false,
@@ -81,12 +88,18 @@ impl Engine {
             commands,
             position,
             underruns,
+            spectrum,
         }
     }
 
     /// How many times the system has reported a gap in the sound.
     pub fn underruns(&self) -> Arc<AtomicU32> {
         self.underruns.clone()
+    }
+
+    /// The frames for the visualizer.
+    pub fn spectrum(&self) -> Spectrum {
+        self.spectrum.clone()
     }
 
     fn send(&self, command: Command) {
@@ -136,6 +149,7 @@ struct Worker {
     events: UnboundedSender<AudioEvent>,
     position: Arc<AtomicU64>,
     underruns: Arc<AtomicU32>,
+    spectrum: Spectrum,
     output: Option<Output>,
     stream: u32,
     /// The loss of the output has been reported.
@@ -168,6 +182,8 @@ impl Worker {
                 device_check = Instant::now();
             }
             self.check_end();
+            self.spectrum
+                .set_playing(self.playing && self.sink.is_some());
             self.position
                 .store(self.current_position().to_bits(), Ordering::Relaxed);
         }
@@ -300,7 +316,8 @@ impl Worker {
             sink.pause();
         }
         let samples = Arc::new(AtomicU64::new(0));
-        sink.append(Counted {
+        sink.append(Monitored {
+            tap: self.spectrum.tap(decoder.sample_rate().get()),
             source: decoder,
             samples: samples.clone(),
         });
@@ -439,24 +456,26 @@ fn error_chain(error: &dyn std::error::Error) -> String {
     text
 }
 
-/// Counts the samples, to notice files that can be opened but have no sound. It runs in the audio
-/// callback, so it must not wait or allocate.
-struct Counted<S> {
+/// Copies the samples to the visualizer, and counts them to notice files that can be opened but have
+/// no sound. It runs in the audio callback, so it must not wait or allocate.
+struct Monitored<S> {
     source: S,
+    tap: Tap,
     samples: Arc<AtomicU64>,
 }
 
-impl<S: Source> Iterator for Counted<S> {
+impl<S: Source> Iterator for Monitored<S> {
     type Item = Sample;
 
     fn next(&mut self) -> Option<Sample> {
         let sample = self.source.next()?;
         self.samples.fetch_add(1, Ordering::Relaxed);
+        self.tap.push(sample, self.source.channels().get());
         Some(sample)
     }
 }
 
-impl<S: Source> Source for Counted<S> {
+impl<S: Source> Source for Monitored<S> {
     fn current_span_len(&self) -> Option<usize> {
         self.source.current_span_len()
     }

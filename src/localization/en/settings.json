@@ -3,5 +3,6 @@
     "saveFailed": "Failed to save the settings.",
     "saveSuccess": "Settings were saved successfully.",
     "saveWindowPosition": "Save window position",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "showVisualizer": "Show the visualizer"
 }

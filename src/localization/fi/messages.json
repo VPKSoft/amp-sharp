@@ -1,3 +1,10 @@
 {
-    "updateCheckFailed": "Päivitysten tarkistus epäonnistui: {{error}}."
+    "updateCheckFailed": "Päivitysten tarkistus epäonnistui: {{error}}.",
+    "trackFailed": "Tiedostoa {{file}} ei voi toistaa: {{error}}",
+    "tooManyFailures": "Toisto pysähtyi, koska {{count}} peräkkäistä tiedostoa ei voitu toistaa.",
+    "nothingToPlay": "Albumissa ei ole mitään toistettavaa.",
+    "seekFailed": "Tässä tiedostossa ei voi siirtyä siihen kohtaan.",
+    "outputLost": "Äänilaitetta ei ole: {{error}}",
+    "libraryError": "Kirjastoa ei voi käyttää: {{error}}",
+    "importFailed": "Tuonti epäonnistui: {{error}}"
 }

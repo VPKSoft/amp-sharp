@@ -1,3 +1,10 @@
 {
-    "updateCheckFailed": "Update check failed with message '{{error}}'."
+    "updateCheckFailed": "Update check failed with message '{{error}}'.",
+    "trackFailed": "Can't play {{file}}: {{error}}",
+    "tooManyFailures": "The playback stopped, because {{count}} files in a row couldn't be played.",
+    "nothingToPlay": "The album has nothing to play.",
+    "seekFailed": "Can't move to that position in this file.",
+    "outputLost": "No audio output: {{error}}",
+    "libraryError": "The library can't be used: {{error}}",
+    "importFailed": "Importing failed: {{error}}"
 }

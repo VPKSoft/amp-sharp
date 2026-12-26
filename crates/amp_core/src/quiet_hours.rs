@@ -1,6 +1,6 @@
 //! Pausing the playback or lowering the volume at certain times of the day.
 
-use std::str::FromStr;
+use std::{fmt, str::FromStr};
 
 /// A time of day in minutes after midnight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -9,6 +9,12 @@ pub struct TimeOfDay(u16);
 impl TimeOfDay {
     pub fn new(hour: u16, minute: u16) -> Option<Self> {
         (hour < 24 && minute < 60).then_some(Self(hour * 60 + minute))
+    }
+}
+
+impl fmt::Display for TimeOfDay {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{:02}:{:02}", self.0 / 60, self.0 % 60)
     }
 }
 

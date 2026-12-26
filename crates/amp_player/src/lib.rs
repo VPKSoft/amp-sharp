@@ -7,6 +7,7 @@ pub mod decode;
 pub mod engine;
 mod player;
 mod settings;
+pub mod spectrum;
 
 use std::path::Path;
 
