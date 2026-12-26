@@ -12,7 +12,8 @@ pub mod spectrum;
 use std::path::Path;
 
 pub use player::{
-    start, Command, CurrentTrack, Handle, Notice, Player, QueueEdit, SavedState, State,
+    start, Command, CurrentTrack, Handle, Notice, Player, QueueEdit, QueuePlacement, SavedState,
+    State,
 };
 pub use settings::{PlaybackSettings, QueueFinishAction, QuietHours};
 

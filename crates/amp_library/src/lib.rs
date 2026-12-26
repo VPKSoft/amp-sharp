@@ -5,12 +5,16 @@
 use std::path::{Path, PathBuf};
 
 pub mod backup;
+mod details;
 pub mod files;
 pub mod import;
 mod library;
 pub mod old_settings;
+pub mod scan;
+pub mod tags;
 
-pub use library::{Album, AlbumTrack, Library, QueueKind, SavedQueue};
+pub use details::{TrackDetails, TrackInfo};
+pub use library::{Album, AlbumTrack, Library, QueueKind, SavedQueue, SavedQueueItem};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -20,6 +24,14 @@ pub enum Error {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("{0}: {1}")]
     File(PathBuf, std::io::Error),
+    /// The user has protected the file, so its tags aren't changed.
+    #[error("{0} is read-only")]
+    ReadOnly(PathBuf),
+    /// The tags can't be read or written.
+    #[error("{0}: {1}")]
+    Tags(PathBuf, String),
+    #[error("{0} isn't a usable image")]
+    InvalidImage(PathBuf),
     #[error("invalid backup: {0}")]
     InvalidBackup(String),
     #[error("no data of the previous version in {0}")]

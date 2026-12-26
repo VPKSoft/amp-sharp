@@ -1,4 +1,7 @@
 //! Backing up and restoring the library and the settings.
+//!
+//! A new library is prepared completely while the current one is still open, so a problem in it
+//! changes nothing. Only [`Replacement::finish`] needs the current library to be closed.
 
 use std::{
     fs::{self, File},
@@ -6,9 +9,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use tempfile::TempDir;
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::{blocking, file_error, Error, Library, Result};
+use crate::{
+    blocking, file_error,
+    import::{import, ImportReport},
+    old_settings::ImportedSettings,
+    Error, Library, Result,
+};
 
 pub const DATABASE: &str = "library.sqlite";
 pub const CONFIG: &str = "config.json";
@@ -62,15 +71,16 @@ fn write_archive(path: &Path, files: &[(&str, &Path)]) -> Result<()> {
         .map_err(file_error(path))
 }
 
-/// Replaces the library and the settings with those in the backup. The library must be closed.
-///
-/// The backup is checked first, so an unusable one changes nothing. The replaced files are kept
-/// next to the new ones with `before-restore` in their names.
-pub async fn restore(backup: &Path, files: &Files) -> Result<()> {
-    // In the same folder as the target, so the file can be moved into place.
-    let folder = parent(&files.database);
-    fs::create_dir_all(folder).map_err(file_error(folder))?;
-    let temporary = tempfile::tempdir_in(folder).map_err(file_error(folder))?;
+/// A checked library that is ready to replace the current one.
+pub struct Replacement {
+    /// The new files are in this folder until they are moved into their places.
+    temporary: TempDir,
+    has_config: bool,
+}
+
+/// Reads and checks a backup.
+pub async fn prepare_restore(backup: &Path, files: &Files) -> Result<Replacement> {
+    let temporary = temporary_folder(files)?;
     let (source, target) = (backup.to_path_buf(), temporary.path().to_path_buf());
     blocking(move || {
         let backup = File::open(&source).map_err(file_error(&source))?;
@@ -92,31 +102,76 @@ pub async fn restore(backup: &Path, files: &Files) -> Result<()> {
         return Err(Error::InvalidBackup(problem));
     }
     let config = temporary.path().join(CONFIG);
-    let config = if config.is_file() {
+    let has_config = config.is_file();
+    if has_config {
         let json = fs::read(&config).map_err(file_error(&config))?;
         serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&json)
             .map_err(|e| Error::InvalidBackup(format!("{CONFIG}: {e}")))?;
-        Some(config)
-    } else {
-        None
-    };
-
-    let mut replacements = Vec::new();
-    // An unfinished transaction in the journal belongs to the old database only.
-    let journal = with_suffix(&files.database, "-journal");
-    let kept_journal = with_suffix(&kept_name(&files.database), "-journal");
-    replacements.push((
-        files.database.clone(),
-        kept_name(&files.database),
-        Some(database),
-    ));
-    replacements.push((journal, kept_journal, None));
-    if let Some(config) = config {
-        let folder = parent(&files.config);
-        fs::create_dir_all(folder).map_err(file_error(folder))?;
-        replacements.push((files.config.clone(), kept_name(&files.config), Some(config)));
     }
-    replace(&replacements)
+    Ok(Replacement {
+        temporary,
+        has_config,
+    })
+}
+
+/// Imports the data of the .NET version into a new library. The settings are `None` if there are
+/// none or they can't be read.
+pub async fn prepare_import(
+    source: &Path,
+    files: &Files,
+) -> Result<(Replacement, ImportReport, Option<ImportedSettings>)> {
+    let temporary = temporary_folder(files)?;
+    let library = Library::open(&temporary.path().join(DATABASE)).await?;
+    let imported = import(&library, source).await;
+    library.close().await;
+    let (report, settings) = imported?;
+    let replacement = Replacement {
+        temporary,
+        has_config: false,
+    };
+    Ok((replacement, report, settings))
+}
+
+/// In the same folder as the library, so that the files can be moved into their places.
+fn temporary_folder(files: &Files) -> Result<TempDir> {
+    let folder = parent(&files.database);
+    fs::create_dir_all(folder).map_err(file_error(folder))?;
+    tempfile::tempdir_in(folder).map_err(file_error(folder))
+}
+
+impl Replacement {
+    /// Moves the new files into their places. The current library must be closed. If this fails,
+    /// the current files stay.
+    ///
+    /// The replaced files are kept next to the new ones with `before-restore` in their names.
+    pub fn finish(self, files: &Files) -> Result<()> {
+        // An unfinished transaction in the journal belongs to the old database only.
+        let journal = with_suffix(&files.database, "-journal");
+        let kept_journal = with_suffix(&kept_name(&files.database), "-journal");
+        let mut replacements = vec![
+            (
+                files.database.clone(),
+                kept_name(&files.database),
+                Some(self.temporary.path().join(DATABASE)),
+            ),
+            (journal, kept_journal, None),
+        ];
+        if self.has_config {
+            let folder = parent(&files.config);
+            fs::create_dir_all(folder).map_err(file_error(folder))?;
+            replacements.push((
+                files.config.clone(),
+                kept_name(&files.config),
+                Some(self.temporary.path().join(CONFIG)),
+            ));
+        }
+        replace(&replacements)
+    }
+}
+
+/// Replaces the library and the settings with those in the backup. The library must be closed.
+pub async fn restore(backup: &Path, files: &Files) -> Result<()> {
+    prepare_restore(backup, files).await?.finish(files)
 }
 
 /// Moves the current files aside and the new ones into their places. If something fails, puts the

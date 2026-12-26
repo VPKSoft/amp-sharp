@@ -88,6 +88,22 @@ pub struct SavedQueue {
     pub track_count: i64,
 }
 
+/// A track of a saved queue.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedQueueItem {
+    pub track_id: TrackId,
+    pub path: String,
+    pub state: FileState,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub title: Option<String>,
+    pub track_number: Option<String>,
+    pub year: Option<String>,
+    pub custom_name: Option<String>,
+    /// Only the tracks that are in the album can be played.
+    pub in_album: bool,
+}
+
 /// The day when the file was created, in local time.
 fn created_date(path: &Path) -> Option<Date> {
     let metadata = path.metadata().ok()?;
@@ -117,6 +133,10 @@ impl Library {
     /// Closes the database. Its file can be replaced after this.
     pub async fn close(&self) {
         self.pool.close().await;
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.pool.is_closed()
     }
 
     pub(crate) fn pool(&self) -> &SqlitePool {
@@ -481,12 +501,65 @@ impl Library {
         Ok(ids.into_iter().map(AlbumTrackId).collect())
     }
 
+    /// All tracks of a saved queue in order, also those no longer in the album.
+    pub async fn saved_queue_items(&self, id: i64) -> Result<Vec<SavedQueueItem>> {
+        let rows = sqlx::query(
+            "SELECT track_id, path, state, artist, album, title, track_number, year, custom_name,
+                 EXISTS (SELECT 1 FROM album_track JOIN saved_queue USING (album_id)
+                     WHERE saved_queue.id = saved_queue_id
+                     AND album_track.track_id = saved_queue_item.track_id) AS in_album
+             FROM saved_queue_item JOIN track ON track.id = track_id
+             WHERE saved_queue_id = ? ORDER BY position",
+        )
+        .bind(id)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|row| {
+                Ok(SavedQueueItem {
+                    track_id: TrackId(row.try_get("track_id")?),
+                    path: row.try_get("path")?,
+                    state: FileState::from_name(row.try_get("state")?),
+                    artist: row.try_get("artist")?,
+                    album: row.try_get("album")?,
+                    title: row.try_get("title")?,
+                    track_number: row.try_get("track_number")?,
+                    year: row.try_get("year")?,
+                    custom_name: row.try_get("custom_name")?,
+                    in_album: row.try_get("in_album")?,
+                })
+            })
+            .collect()
+    }
+
     pub async fn rename_saved_queue(&self, id: i64, name: &str) -> Result<()> {
         sqlx::query("UPDATE saved_queue SET name = ? WHERE id = ?")
             .bind(name)
             .bind(id)
             .execute(&self.pool)
             .await?;
+        Ok(())
+    }
+
+    /// Replaces the tracks of a saved queue.
+    pub async fn change_saved_queue(&self, id: i64, tracks: &[TrackId]) -> Result<()> {
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query("DELETE FROM saved_queue_item WHERE saved_queue_id = ?")
+            .bind(id)
+            .execute(&mut *transaction)
+            .await?;
+        for (track, position) in tracks.iter().zip(1_i64..) {
+            sqlx::query(
+                "INSERT INTO saved_queue_item (saved_queue_id, position, track_id)
+                 VALUES (?, ?, ?)",
+            )
+            .bind(id)
+            .bind(position)
+            .bind(track.0)
+            .execute(&mut *transaction)
+            .await?;
+        }
+        transaction.commit().await?;
         Ok(())
     }
 

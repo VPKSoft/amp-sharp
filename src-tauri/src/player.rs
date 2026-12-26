@@ -4,9 +4,17 @@
 //! `player-state`, `player-position` and `player-notice`. The frames of the visualizer go through
 //! their own channel.
 
-use std::{error::Error, sync::mpsc, time::Duration};
+use std::{
+    error::Error,
+    path::PathBuf,
+    sync::{mpsc, Mutex},
+    time::Duration,
+};
 
-use amp_library::Library;
+use amp_library::{
+    backup::{self, Files, Replacement},
+    Library,
+};
 use amp_player::{
     engine::Engine, spectrum::Spectrum, start, Command, Handle, Notice, PlaybackSettings, Player,
 };
@@ -17,6 +25,7 @@ use tauri::{
 use tokio::sync::{mpsc::unbounded_channel, watch};
 
 use crate::{
+    command_line,
     config::{get_app_config, get_config_path},
     library,
 };
@@ -31,30 +40,99 @@ pub struct Running {
 /// The player, or the reason why it couldn't be started. `None` until it is known.
 type Startup = Option<Result<Running, String>>;
 
-pub struct PlayerService(watch::Receiver<Startup>);
+pub struct PlayerService {
+    startup: watch::Sender<Startup>,
+    /// What went wrong with the command line options, until the frontend asks for it.
+    problems: Mutex<Vec<String>>,
+}
 
 impl PlayerService {
     /// Waits until the player has started.
     pub async fn running(&self) -> Result<Running, String> {
-        let mut startup = self.0.clone();
+        let mut startup = self.startup.subscribe();
         let started = startup.wait_for(Option::is_some).await;
         let started = started.map_err(|_| "the player couldn't be started")?;
         started
             .clone()
             .unwrap_or_else(|| Err("the player isn't running".into()))
     }
+
+    fn problem(&self, problem: impl ToString) {
+        let mut problems = self.problems.lock().unwrap_or_else(|e| e.into_inner());
+        problems.push(problem.to_string());
+    }
+
+    pub fn take_problems(&self) -> Vec<String> {
+        std::mem::take(&mut *self.problems.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+/// Where the library and the settings are.
+pub async fn files(app: &AppHandle) -> Result<Files, String> {
+    let folder = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(Files {
+        database: folder.join(backup::DATABASE),
+        config: PathBuf::from(get_config_path(app).await),
+    })
 }
 
 /// Starts the player in the background, so the window doesn't wait for the library.
 pub fn set_up(app: &mut App) -> Result<(), Box<dyn Error>> {
-    let (sender, receiver) = watch::channel(None);
-    app.manage(PlayerService(receiver));
+    app.manage(PlayerService {
+        startup: watch::channel(None).0,
+        problems: Mutex::default(),
+    });
     let app = app.handle().clone();
     tauri::async_runtime::spawn(async move {
+        let service = app.state::<PlayerService>();
+        let options = command_line::options();
+        if let Some(source) = &options.restore {
+            let restored = match files(&app).await {
+                Ok(files) => backup::restore(source, &files)
+                    .await
+                    .map_err(|error| error.to_string()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = restored {
+                service.problem(error);
+            }
+        }
         let running = start_player(&app).await.map_err(|error| error.to_string());
-        let _ = sender.send(Some(running));
+        if let (Some(target), Ok(running)) = (&options.backup, &running) {
+            let saved = match files(&app).await {
+                Ok(files) => backup::back_up(&running.library, &files, target)
+                    .await
+                    .map_err(|error| error.to_string()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = saved {
+                service.problem(error);
+            }
+        }
+        service.startup.send_replace(Some(running));
     });
     Ok(())
+}
+
+/// Takes another library into use. If that fails, the current one continues.
+pub async fn replace_library(app: &AppHandle, replacement: Replacement) -> Result<(), String> {
+    let service = app.state::<PlayerService>();
+    let files = files(app).await?;
+    let running = service.running().await?;
+    // The commands wait until the player has started again.
+    service.startup.send_replace(None);
+    running.handle.shut_down().await;
+    running.library.close().await;
+    let replaced = replacement.finish(&files).map_err(|e| e.to_string());
+    let restarted = start_player(app).await.map_err(|error| error.to_string());
+    let started = restarted.as_ref().map(|_| ()).map_err(String::clone);
+    if let Ok(running) = &restarted {
+        let _ = app.emit("player-state", running.handle.state.borrow().clone());
+    }
+    service.startup.send_replace(Some(restarted));
+    let _ = app.emit("player-restarted", ());
+    library::changed(app).await;
+    replaced.and(started)
 }
 
 async fn start_player(app: &AppHandle) -> Result<Running, Box<dyn Error + Send + Sync>> {
@@ -103,6 +181,8 @@ async fn start_player(app: &AppHandle) -> Result<Running, Box<dyn Error + Send +
                 checked.handle.send(Command::Reload);
                 library::changed(&app).await;
             }
+            // The library was replaced meanwhile.
+            Err(_) if checked.library.is_closed() => {}
             Err(error) => {
                 let _ = notices.send(Notice::LibraryError(error.to_string()));
             }
@@ -131,7 +211,7 @@ pub fn on_run_event(app: &AppHandle, event: RunEvent) {
     if !matches!(event, RunEvent::Exit) {
         return;
     }
-    let startup = app.state::<PlayerService>().0.borrow().clone();
+    let startup = app.state::<PlayerService>().startup.borrow().clone();
     if let Some(Ok(running)) = startup {
         // This is called inside an asynchronous runtime, so the player is waited in another one.
         let (done, wait) = mpsc::channel();
@@ -165,6 +245,13 @@ pub async fn player_state(service: State<'_, PlayerService>) -> Result<amp_playe
     let handle = service.running().await?.handle;
     let state = handle.state.borrow().clone();
     Ok(state)
+}
+
+/// What went wrong with the command line options. Each problem is returned once.
+#[tauri::command]
+pub async fn startup_problems(service: State<'_, PlayerService>) -> Result<Vec<String>, String> {
+    let _ = service.running().await;
+    Ok(service.take_problems())
 }
 
 /// Starts sending the frames of the visualizer. There is one receiver at a time.

@@ -6,5 +6,13 @@
     "seekFailed": "Can't move to that position in this file.",
     "outputLost": "No audio output: {{error}}",
     "libraryError": "The library can't be used: {{error}}",
-    "importFailed": "Importing failed: {{error}}"
+    "importFailed": "Importing failed: {{error}}",
+    "backUpDone": "The backup was saved to {{file}}",
+    "backUpFailed": "The backup failed: {{error}}",
+    "restoreDone": "The backup was restored.",
+    "restoreFailed": "Restoring failed: {{error}}",
+    "queueSaved": "The queue was saved.",
+    "queueEmpty": "The queue is empty.",
+    "operationFailed": "Failed: {{error}}",
+    "saved": "Saved."
 }

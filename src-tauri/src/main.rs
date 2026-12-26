@@ -5,6 +5,9 @@ fn main() {
     if tauri_app_lib::relaunch::run_watcher_if_requested() {
         return;
     }
+    if let Some(code) = tauri_app_lib::command_line::run() {
+        std::process::exit(code);
+    }
     #[cfg(target_os = "linux")]
     disable_dmabuf_on_nvidia();
     tauri_app_lib::run()

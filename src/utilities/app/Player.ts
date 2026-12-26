@@ -41,6 +41,9 @@ type PlayerNotice =
     | { type: "seek_failed" | "output_lost" | "library_error"; value: string }
     | { type: "nothing_to_play" | "quit" };
 
+/** Where the tracks of a saved queue go. */
+type QueuePlacement = "replace" | "start" | "end";
+
 type QueueEdit = "toggle" | "put_first" | "move_to_start" | "move_to_end" | "scramble" | "clear";
 
 /** The commands of the player that are used here (`Command` in `player.rs`). */
@@ -49,6 +52,7 @@ type PlayerCommand =
     | { type: "select_album" | "play" | "seek" | "seek_by" | "set_volume"; value: number }
     | { type: "set_shuffle" | "set_stack_mode"; value: boolean }
     | { type: "edit_queue"; value: [QueueKind, QueueEdit, number[]] }
+    | { type: "queue_saved"; value: [number, QueuePlacement] }
     | { type: "set_rating"; value: [number[], number | null] }
     | { type: "set_track_volume"; value: [number[], number] };
 
@@ -57,6 +61,9 @@ const sendCommand = (command: PlayerCommand) => {
     // If the player isn't running, reading its state has already reported the reason.
     invoke("player_command", { command }).catch(() => undefined);
 };
+
+/** What went wrong with the command line options. */
+const getStartupProblems = () => invoke<string[]>("startup_problems");
 
 const getPlayerState = () => invoke<PlayerState>("player_state");
 
@@ -68,5 +75,5 @@ const formatTime = (seconds: number) => {
 
 const getFileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
-export type { CurrentTrack, PlayerCommand, PlayerNotice, PlayerState };
-export { formatTime, getFileName, getPlayerState, sendCommand };
+export type { CurrentTrack, PlayerCommand, PlayerNotice, PlayerState, QueuePlacement };
+export { formatTime, getFileName, getPlayerState, getStartupProblems, sendCommand };

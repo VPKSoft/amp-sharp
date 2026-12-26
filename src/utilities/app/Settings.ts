@@ -86,10 +86,23 @@ export type Settings = {
     names: NameSettings;
     /** A value indicating whether to show the visualizer. */
     show_visualizer: boolean;
+    /** A value indicating whether to show the cover image of the playing track. */
+    show_image: boolean;
+    /** A value indicating whether to show the ratings in the track list. */
+    show_rating: boolean;
+    /** The columns of the track list from left to right. */
+    columns: string[];
     /** A value indicating whether a load error occurred. */
     error: boolean;
     /** An error message if one occurred. */
     error_message: string;
+};
+
+/** The defaults of `NameSettings` in `track_name.rs`. */
+export const defaultNames: NameSettings = {
+    template: "{artist} - {album} - ({track:00}) {title}",
+    minimum_length: 5,
+    require_letters: true,
 };
 
 /**
@@ -109,8 +122,11 @@ const defaultSettings: Settings = {
         queue_finish_actions: ["continue", "continue"],
         quiet_hours: { enabled: false, from: "23:00", to: "08:00", pause: false, volume_percentage: 30 },
     },
-    names: { template: "{artist} - {album} - ({track:00}) {title}", minimum_length: 5, require_letters: true },
+    names: defaultNames,
     show_visualizer: true,
+    show_image: true,
+    show_rating: true,
+    columns: ["name", "rating", "queue", "alternate"],
     error: false,
     error_message: "",
 };

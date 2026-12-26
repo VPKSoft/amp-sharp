@@ -51,7 +51,7 @@ impl FileState {
     }
 }
 
-fn has_extension(path: &Path, extensions: &[&str]) -> bool {
+pub(crate) fn has_extension(path: &Path, extensions: &[&str]) -> bool {
     let extension = path
         .extension()
         .and_then(|e| e.to_str())

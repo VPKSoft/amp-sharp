@@ -60,8 +60,8 @@ pub enum Command {
     StashQueue,
     /// Moves the stash to the end of the queue.
     PopStash,
-    /// Adds the tracks of a saved queue to the end of the queue.
-    QueueSaved(i64),
+    /// Uses the tracks of a saved queue.
+    QueueSaved(i64, QueuePlacement),
     SetRating(Vec<TrackId>, Option<u32>),
     SetTrackVolume(Vec<TrackId>, f64),
     ApplySettings(PlaybackSettings),
@@ -81,6 +81,16 @@ pub enum QueueEdit {
     /// Changes the order of the given tracks, or of the whole queue.
     Scramble,
     Clear,
+}
+
+/// Where the tracks of a saved queue go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QueuePlacement {
+    /// The current queue is removed.
+    Replace,
+    Start,
+    End,
 }
 
 /// Something the user should know about.
@@ -381,11 +391,18 @@ impl<A: Audio> Player<A> {
                     .await?;
             }
             Command::PopStash => self.pop_stash().await?,
-            Command::QueueSaved(id) => {
+            Command::QueueSaved(id, placement) => {
                 let tracks = self.library.saved_queue_tracks(id).await?;
                 let known = |id: &AlbumTrackId| self.tracks.contains_key(id);
                 let tracks: Vec<_> = tracks.into_iter().filter(known).collect();
-                self.queue.append(&tracks);
+                match placement {
+                    QueuePlacement::Replace => {
+                        self.queue.take();
+                        self.queue.append(&tracks);
+                    }
+                    QueuePlacement::Start => self.queue.put_first(&tracks),
+                    QueuePlacement::End => self.queue.append(&tracks),
+                }
                 self.save_queues(&[QueueKind::Main]).await?;
             }
             Command::SetRating(ids, rating) => {

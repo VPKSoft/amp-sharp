@@ -1,9 +1,13 @@
+use tauri::Manager;
+
 use config::{get_app_config, get_config_path, set_app_config, AppConfig};
 
+pub mod command_line;
 mod config;
 mod library;
 mod player;
 pub mod relaunch;
+mod tools;
 
 #[tokio::main]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -14,6 +18,7 @@ pub async fn run() {
             .plugin(tauri_plugin_os::init())
             .plugin(tauri_plugin_dialog::init())
             .manage(library::SearchCache::default())
+            .manage(tools::CurrentTask::default())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
             .plugin(tauri_plugin_updater::Builder::default().build())
@@ -23,6 +28,7 @@ pub async fn run() {
                 schedule_relaunch_after_update,
                 player::player_command,
                 player::player_state,
+                player::startup_problems,
                 player::watch_spectrum,
                 player::unwatch_spectrum,
                 library::albums,
@@ -32,6 +38,28 @@ pub async fn run() {
                 library::remove_tracks,
                 library::import_source,
                 library::import_library,
+                library::create_album,
+                library::rename_album,
+                library::delete_album,
+                library::track_details,
+                library::set_track_info,
+                library::set_file_tags,
+                library::track_image,
+                library::set_track_image,
+                library::saved_queues,
+                library::saved_queue_items,
+                library::create_saved_queue,
+                library::rename_saved_queue,
+                library::change_saved_queue,
+                library::delete_saved_queue,
+                library::group_sizes,
+                library::preview_names,
+                tools::add_music,
+                tools::update_tags,
+                tools::copy_saved_queue,
+                tools::cancel_task,
+                tools::back_up,
+                tools::restore_backup,
             ])
             .setup(player::set_up)
             .build(tauri::generate_context!())
@@ -48,6 +76,7 @@ pub async fn run() {
             .plugin(tauri_plugin_os::init())
             .plugin(tauri_plugin_dialog::init())
             .manage(library::SearchCache::default())
+            .manage(tools::CurrentTask::default())
             // The frontend restores the window state only when the "save window state" setting is enabled,
             // so the plugin must not restore it automatically when the window is created.
             .plugin(
@@ -61,6 +90,7 @@ pub async fn run() {
                 schedule_relaunch_after_update,
                 player::player_command,
                 player::player_state,
+                player::startup_problems,
                 player::watch_spectrum,
                 player::unwatch_spectrum,
                 library::albums,
@@ -70,6 +100,28 @@ pub async fn run() {
                 library::remove_tracks,
                 library::import_source,
                 library::import_library,
+                library::create_album,
+                library::rename_album,
+                library::delete_album,
+                library::track_details,
+                library::set_track_info,
+                library::set_file_tags,
+                library::track_image,
+                library::set_track_image,
+                library::saved_queues,
+                library::saved_queue_items,
+                library::create_saved_queue,
+                library::rename_saved_queue,
+                library::change_saved_queue,
+                library::delete_saved_queue,
+                library::group_sizes,
+                library::preview_names,
+                tools::add_music,
+                tools::update_tags,
+                tools::copy_saved_queue,
+                tools::cancel_task,
+                tools::back_up,
+                tools::restore_backup,
             ])
             .setup(player::set_up)
             .build(tauri::generate_context!())
@@ -84,6 +136,10 @@ pub async fn run() {
 /// Application settings.
 #[tauri::command(async)]
 async fn load_settings(app_handle: tauri::AppHandle) -> AppConfig {
+    if command_line::options().restore.is_some() {
+        // The settings can still change.
+        let _ = app_handle.state::<player::PlayerService>().running().await;
+    }
     let cfg_path = get_config_path(&app_handle).await;
     get_app_config(&cfg_path).await
 }
@@ -100,9 +156,13 @@ async fn load_settings(app_handle: tauri::AppHandle) -> AppConfig {
 async fn save_settings(config: AppConfig, app_handle: tauri::AppHandle) -> bool {
     let cfg_path = get_config_path(&app_handle).await;
     let playback = config.playback.clone();
+    let renamed = config.names != get_app_config(&cfg_path).await.names;
     let saved = set_app_config(&cfg_path, config).await;
     if saved {
         player::apply_settings(&app_handle, playback).await;
+        if renamed {
+            library::changed(&app_handle).await;
+        }
     }
     saved
 }

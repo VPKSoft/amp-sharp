@@ -5,7 +5,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import "./App.css";
-import { MainPage } from "./components/app/MainPage";
+import { MainPage, type MainPageControls } from "./components/app/MainPage";
 import { WindowTitle } from "./components/app/WindowTitle";
 import { AboutPopup } from "./components/popups/AboutPopup";
 import { PreferencesPopup } from "./components/popups/PreferencesPopup";
@@ -46,6 +46,8 @@ let App = ({ className, id }: AppProps) => {
     const { setStateSaverEnabled, restoreState, saveWindowState } = useWindowStateSaver(10_000);
     const { setTheme, updateBackround } = useAntdTheme();
     const [previewDarkMode, setPreviewDarkMode] = React.useState<boolean | null>(null);
+
+    const mainPageRef = React.useRef<MainPageControls>(null);
 
     const windowStateRestored = React.useRef(false);
 
@@ -106,7 +108,15 @@ let App = ({ className, id }: AppProps) => {
                 setDrawerVisible(f => !f);
                 break;
             }
+            case "fileMenu":
+            case "queueMenu":
+            case "toolsMenu":
+            case "helpMenu": {
+                break;
+            }
             default: {
+                setDrawerVisible(false);
+                mainPageRef.current?.run(keyValue);
                 break;
             }
         }
@@ -115,6 +125,15 @@ let App = ({ className, id }: AppProps) => {
     const onSettingsChanged = React.useCallback(() => {
         void reloadSettings();
     }, [reloadSettings]);
+
+    const onColumnsChanged = React.useCallback(
+        (columns: string[]) => {
+            if (settings !== null) {
+                void updateSettings({ ...settings, columns });
+            }
+        },
+        [settings, updateSettings]
+    );
 
     const onPreferencesClose = React.useCallback(() => {
         setPreferencesVisible(false);
@@ -182,7 +201,12 @@ let App = ({ className, id }: AppProps) => {
             >
                 <MainPage
                     id="main-page"
+                    controls={mainPageRef}
                     showVisualizer={settings.show_visualizer}
+                    showImage={settings.show_image}
+                    showRating={settings.show_rating}
+                    savedColumns={settings.columns}
+                    onColumnsChanged={onColumnsChanged}
                     popupVisible={aboutPopupVisible || preferencesVisible || drawerVisible}
                     notification={notification}
                     onSettingsChanged={onSettingsChanged}
