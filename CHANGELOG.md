@@ -4,6 +4,8 @@ amp# follows [semantic versioning](https://semver.org): a new major version may 
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-27
+
 - The first beta of the new amp#. It replaces the .NET version (1.0.5) and can be installed at the same time with it. **File → Import from the previous version…** copies the albums, ratings, queues and settings without changing the old data.
 - Runs on Windows, Linux and macOS, in English and Finnish.
 - A new shuffle with shares for high-rated, finished, new, and low-rated or skipped tracks. It doesn't repeat the last tracks.
