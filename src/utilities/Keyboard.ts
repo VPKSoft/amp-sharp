@@ -30,8 +30,10 @@ export type KeyAction =
               | "focusList"
               | "focusSearch"
               | "help"
+              | "nextTrack"
               | "play"
               | "popStash"
+              | "previousTrack"
               | "quit"
               | "remove"
               | "rename"
@@ -90,6 +92,11 @@ export const getKeyAction = (press: KeyPress, context: KeyContext): KeyAction | 
     }
 
     const isFunctionKey = /^F\d+$/.test(key);
+    // In a text these move by a word, and in a slider they move it.
+    const isArrow = key === "ArrowLeft" || key === "ArrowRight";
+    if (command && isArrow && (context === "search" || context === "slider")) {
+        return null;
+    }
     if (command || isFunctionKey) {
         const letter = key.toLowerCase();
         const isDevelopment = key === "F12" || (command && extend && letter === "i");
@@ -162,6 +169,9 @@ const getQueueToggle = (key: string): KeyAction => ({
 
 const getCommandAction = (key: string, letter: string, shift: boolean): KeyAction | undefined => {
     switch (key) {
+        case "ArrowLeft":
+        case "ArrowRight":
+            return shift ? undefined : { type: key === "ArrowLeft" ? "previousTrack" : "nextTrack" };
         case "+":
             return { type: "putFirst", queue: "main" };
         case "*":

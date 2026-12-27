@@ -41,11 +41,13 @@ import {
 } from "../../utilities/Selection";
 import { AddMusicPopup } from "../popups/AddMusicPopup";
 import { AlbumsPopup } from "../popups/AlbumsPopup";
+import { FindMovedPopup } from "../popups/FindMovedPopup";
 import { HelpPopup } from "../popups/HelpPopup";
 import { ImportPopup } from "../popups/ImportPopup";
 import { RenamePopup } from "../popups/RenamePopup";
 import { SavedQueuesPopup } from "../popups/SavedQueuesPopup";
 import { SaveQueuePopup } from "../popups/SaveQueuePopup";
+import { SharedTagsPopup } from "../popups/SharedTagsPopup";
 import { TrackInfoPopup } from "../popups/TrackInfoPopup";
 import { UpdateTagsPopup } from "../popups/UpdateTagsPopup";
 import type { CommonProps } from "../Types";
@@ -137,7 +139,7 @@ let MainPage = ({
         }
     }, [importVisible]);
 
-    React.useEffect(() => {
+    const showStartupProblems = React.useCallback(() => {
         getStartupProblems().then(
             problems => {
                 for (const error of problems) {
@@ -148,6 +150,8 @@ let MainPage = ({
             () => undefined
         );
     }, [notification, translate]);
+    // The options of another start come here too.
+    useTauriEvent("startup-problems", showStartupProblems, showStartupProblems);
 
     const columns = React.useMemo(
         () => getColumns(savedColumns).filter(column => showRating || column !== "rating"),
@@ -391,6 +395,12 @@ let MainPage = ({
             case "togglePause":
                 sendCommand({ type: "toggle_pause" });
                 break;
+            case "previousTrack":
+                sendCommand({ type: "previous" });
+                break;
+            case "nextTrack":
+                sendCommand({ type: "next" });
+                break;
             case "seek":
                 sendCommand({ type: "seek_by", value: action.seconds });
                 break;
@@ -455,6 +465,7 @@ let MainPage = ({
                 }
                 break;
             case "albums":
+            case "findMoved":
             case "help":
                 setDialog({ type: action.type });
                 break;
@@ -462,6 +473,10 @@ let MainPage = ({
                 onSaveQueue();
                 break;
             case "trackInfo": {
+                if (selectedTrackIds.length > 1) {
+                    setDialog({ type: "sharedTags", trackIds: selectedTrackIds });
+                    break;
+                }
                 const focused = shown.find(track => track.id === selection.focus)?.track_id;
                 const trackId = focused ?? current?.track_id;
                 if (trackId !== undefined) {
@@ -679,6 +694,21 @@ let MainPage = ({
                     translate={translate}
                 />
             )}
+            {dialog?.type === "sharedTags" && (
+                <SharedTagsPopup
+                    id={`${id}-shared-tags`}
+                    trackIds={dialog.trackIds}
+                    onClose={closeDialog}
+                    translate={translate}
+                />
+            )}
+            {dialog?.type === "findMoved" && (
+                <FindMovedPopup
+                    id={`${id}-find-moved`}
+                    onClose={closeDialog}
+                    translate={translate}
+                />
+            )}
             {dialog?.type === "updateTags" && albumId !== null && (
                 <UpdateTagsPopup
                     id={`${id}-update`}
@@ -743,9 +773,10 @@ type MainAction = KeyAction | { type: MainMenuKeys };
 
 /** The open dialog. The older ones have their own states. */
 type Dialog =
-    | { type: "albums" | "help" | "savedQueues" | "updateTags" }
+    | { type: "albums" | "findMoved" | "help" | "savedQueues" | "updateTags" }
     | { type: "addMusic"; albumId: number; paths: string[] }
     | { type: "saveQueue"; kinds: QueueKind[] }
+    | { type: "sharedTags"; trackIds: number[] }
     | { type: "trackInfo"; trackId: number };
 
 /** The same as `SUPPORTED_EXTENSIONS` in `files.rs`. */

@@ -113,6 +113,10 @@ pub async fn read_tags(path: &Path) -> Result<(FileTags, AudioInfo)> {
     .await
 }
 
+pub(crate) fn read_file_tags(path: &Path) -> Result<FileTags> {
+    Ok(get_tags(&open_relaxed(path, false)?))
+}
+
 /// The cover image in the file.
 pub async fn read_picture(path: &Path) -> Result<Option<Vec<u8>>> {
     let path = path.to_path_buf();
@@ -237,8 +241,15 @@ fn write(path: &Path, mut new: FileTags) -> Result<()> {
     }
     target.sync_all().map_err(file_error(path))?;
     drop(target);
-    copy.persist(path)
-        .map_err(|error| Error::File(path.to_path_buf(), error.error))
+    // This removes the mark of a temporary file on Windows.
+    let copy = copy
+        .keep()
+        .map_err(|error| Error::File(path.to_path_buf(), error.error))?;
+    // Unlike `persist`, this can replace a file that is playing on Windows.
+    fs::rename(&copy, path).map_err(|error| {
+        let _ = fs::remove_file(&copy);
+        Error::File(path.to_path_buf(), error)
+    })
 }
 
 #[cfg(windows)]

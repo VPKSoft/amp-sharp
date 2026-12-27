@@ -56,6 +56,10 @@ pub async fn run() {
                 library::preview_names,
                 tools::add_music,
                 tools::update_tags,
+                tools::missing_files,
+                tools::find_moved,
+                tools::shared_tags,
+                tools::change_tags,
                 tools::copy_saved_queue,
                 tools::cancel_task,
                 tools::back_up,
@@ -70,6 +74,8 @@ pub async fn run() {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         tauri::Builder::default()
+            // This must be the first one, so that another copy closes before it does anything.
+            .plugin(tauri_plugin_single_instance::init(player::on_another_start))
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
             .plugin(tauri_plugin_updater::Builder::default().build())
@@ -118,6 +124,10 @@ pub async fn run() {
                 library::preview_names,
                 tools::add_music,
                 tools::update_tags,
+                tools::missing_files,
+                tools::find_moved,
+                tools::shared_tags,
+                tools::change_tags,
                 tools::copy_saved_queue,
                 tools::cancel_task,
                 tools::back_up,

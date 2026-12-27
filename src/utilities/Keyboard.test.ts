@@ -46,6 +46,16 @@ describe("in the track list", () => {
         });
     });
 
+    it("changes the track", () => {
+        expect(press("ArrowLeft", ctrl)).toEqual({ type: "previousTrack" });
+        expect(press("ArrowRight", { metaKey: true })).toEqual({ type: "nextTrack" });
+        expect(press("ArrowRight", ctrl, "button")).toEqual({ type: "nextTrack" });
+        expect(press("ArrowRight", { ...ctrl, shiftKey: true })).toBeNull();
+        for (const context of ["search", "slider", "input"] as const) {
+            expect(press("ArrowRight", ctrl, context)).toBeNull();
+        }
+    });
+
     it("starts a search from characters", () => {
         expect(press("ä")).toEqual({ type: "startSearch", text: "ä" });
         // AltGr+2 on a Finnish keyboard.

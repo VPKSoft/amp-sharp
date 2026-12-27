@@ -4,7 +4,7 @@ resolver = "2"
 
 # Changed only with scripts/version.mjs.
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 
 # The random selection goes through the whole album, which is slow without optimization.
 [profile.dev.package.amp_core]

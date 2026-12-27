@@ -14,6 +14,12 @@ amp# muistaa vain, missä tiedostot ovat. Se ei kopioi eikä siirrä niitä, jot
 
 Albumin poistaminen poistaa myös sen jonot ja tallennetut jonot. Kappaleiden arvosanat ja levyllä olevat tiedostot säilyvät. Viimeistä albumia ei voi poistaa.
 
+## Siirretyt tiedostot
+
+Jos siirrät musiikkisi toiseen kansioon tai toiselle levylle, valitse **Työkalut → Etsi siirretyt tiedostot…** ja uusi kansio. Kappaleiden arvosanat, soittokerrat ja jonot säilyvät. Jos tiedostot ovat useassa kansiossa, etsi yhdestä kerrallaan.
+
+amp# tunnistaa tiedoston nimestä ja koosta tai nimestä ja kahden kansion nimistä. Se ei löydä uudelleen nimettyjä tiedostoja. Jos useat tiedostot sopivat yhtä hyvin, kappale jätetään ennalleen. Jos olet jo lisännyt siirretyt tiedostot uudelleen, vanhat ja uudet kappaleet yhdistetään.
+
 ## Toisella ohjelmalla muutetut tiedostot
 
 amp# lukee tiedoston tunnisteet, kun lisäät sen. Jos muutat niitä myöhemmin toisella ohjelmalla, valitse **Työkalut → Päivitä kappaletiedot…**. amp#:ssa kirjoittamasi nimet ja sanoitukset säilyvät.

@@ -9,6 +9,7 @@ Käytä macOS:ssä näppäintä <kbd>⌘</kbd> tai <kbd>Ctrl</kbd>, kun tällä 
 | <kbd>Enter</kbd> | Toista valittu kappale |
 | <kbd>Välilyönti</kbd> | Keskeytä tai jatka |
 | <kbd>←</kbd> <kbd>→</kbd> | Siirry 5 sekuntia taakse- tai eteenpäin |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> | Edellinen tai seuraava kappale. Käytä macOS:ssä näppäintä <kbd>⌘</kbd> |
 
 ## Kappalelista
 
@@ -20,7 +21,7 @@ Käytä macOS:ssä näppäintä <kbd>⌘</kbd> tai <kbd>Ctrl</kbd>, kun tällä 
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Liiku listassa. <kbd>Shift</kbd> myös valitsee |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Valitse kaikki |
 | <kbd>F2</kbd> | Nimeä kappale uudelleen |
-| <kbd>F4</kbd> | Kappaleen tiedot |
+| <kbd>F4</kbd> | Kappaleen tiedot tai kaikkien valittujen kappaleiden tunnisteet |
 | <kbd>F9</kbd> | Näytä kaikki kappaleet |
 | <kbd>Delete</kbd> | Poista valitut kappaleet albumista |
 

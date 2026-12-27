@@ -11,10 +11,12 @@ pub mod import;
 mod library;
 pub mod old_settings;
 pub mod scan;
+mod shared_tags;
 pub mod tags;
 
 pub use details::{TrackDetails, TrackInfo};
 pub use library::{Album, AlbumTrack, Library, QueueKind, SavedQueue, SavedQueueItem};
+pub use shared_tags::{SharedTags, SharedTagsReport, TagChangeReport};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

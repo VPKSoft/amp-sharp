@@ -93,8 +93,8 @@ pub struct UpdateReport {
 }
 
 #[derive(Default)]
-struct Found {
-    music: Vec<PathBuf>,
+pub(crate) struct Found {
+    pub music: Vec<PathBuf>,
     unsupported: Vec<String>,
     unreadable: Vec<String>,
 }
@@ -312,7 +312,7 @@ async fn save_tags(
 }
 
 /// Windows and macOS don't make a difference between upper and lower case in paths.
-fn path_key(path: &str) -> String {
+pub(crate) fn path_key(path: &str) -> String {
     if cfg!(any(windows, target_os = "macos")) {
         path.to_lowercase()
     } else {
@@ -320,7 +320,7 @@ fn path_key(path: &str) -> String {
     }
 }
 
-fn find_music(sources: &[PathBuf], monitor: &Monitor) -> Found {
+pub(crate) fn find_music(sources: &[PathBuf], monitor: &Monitor) -> Found {
     let mut found = Found::default();
     for source in sources {
         // Links are followed. WalkDir notices if they make an endless loop.
@@ -347,9 +347,24 @@ fn find_music(sources: &[PathBuf], monitor: &Monitor) -> Found {
     found
 }
 
+fn read_files(paths: Vec<String>, monitor: &Monitor) -> Vec<ReadFile> {
+    in_threads(&paths, monitor, |path| {
+        let metadata = Path::new(path).metadata().ok();
+        ReadFile {
+            path: path.to_string(),
+            size: metadata.and_then(|m| i64::try_from(m.len()).ok()),
+            tags: read_for_library(Path::new(path)).ok(),
+        }
+    })
+}
+
 /// Reads the files with several threads. The result is in the same order, and incomplete if this is
 /// cancelled.
-fn read_files(paths: Vec<String>, monitor: &Monitor) -> Vec<ReadFile> {
+pub(crate) fn in_threads<T: Send>(
+    paths: &[String],
+    monitor: &Monitor,
+    read_file: impl Fn(&str) -> T + Sync,
+) -> Vec<T> {
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let total = Some(paths.len());
@@ -360,13 +375,7 @@ fn read_files(paths: Vec<String>, monitor: &Monitor) -> Vec<ReadFile> {
             let Some(path) = paths.get(index) else {
                 break;
             };
-            let metadata = Path::new(path).metadata().ok();
-            let file = ReadFile {
-                path: path.clone(),
-                size: metadata.and_then(|m| i64::try_from(m.len()).ok()),
-                tags: read_for_library(Path::new(path)).ok(),
-            };
-            files.push((index, file));
+            files.push((index, read_file(path)));
             monitor.progress(done.fetch_add(1, Ordering::Relaxed) + 1, total);
         }
         files

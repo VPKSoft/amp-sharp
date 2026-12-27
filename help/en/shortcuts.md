@@ -9,6 +9,7 @@ On macOS, use <kbd>⌘</kbd> or <kbd>Ctrl</kbd> where this page says <kbd>Ctrl</
 | <kbd>Enter</kbd> | Play the selected track |
 | <kbd>Space</kbd> | Pause or continue |
 | <kbd>←</kbd> <kbd>→</kbd> | Move 5 seconds backward or forward |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> | Previous or next track. On macOS, use <kbd>⌘</kbd> |
 
 ## Track list
 
@@ -20,7 +21,7 @@ On macOS, use <kbd>⌘</kbd> or <kbd>Ctrl</kbd> where this page says <kbd>Ctrl</
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page Up</kbd> <kbd>Page Down</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Move in the list. With <kbd>Shift</kbd>, also select |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select all |
 | <kbd>F2</kbd> | Rename the track |
-| <kbd>F4</kbd> | Track information |
+| <kbd>F4</kbd> | Track information, or the tags of all selected tracks |
 | <kbd>F9</kbd> | Show all tracks |
 | <kbd>Delete</kbd> | Remove the selected tracks from the album |
 

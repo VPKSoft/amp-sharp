@@ -413,4 +413,4 @@ const describeAudio = (audio: NonNullable<TrackDetails["file"]>["audio"], size: 
         .filter(Boolean)
         .join(" · ");
 
-export { TrackInfoPopup };
+export { labels, TrackInfoPopup };

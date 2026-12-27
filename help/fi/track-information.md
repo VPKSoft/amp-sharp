@@ -13,6 +13,12 @@ Tietoja on kahdet:
 
 Kun amp# kirjoittaa tunnisteita, se muuttaa ensin tiedoston kopiota ja tarkistaa sen. Vasta sitten se korvaa alkuperäisen.
 
+## Useita kappaleita kerralla
+
+Valitse useita kappaleita ja paina <kbd>F4</kbd>, niin voit muuttaa kaikkien niiden tiedostojen tunnisteita. Jos tunniste ei ole kaikissa sama, kentässä lukee **Eri arvoja**.
+
+Vain valitut tunnisteet muuttuvat. Kenttään kirjoittaminen valitsee sen. Jos haluat poistaa tunnisteen tiedostoista, valitse se ja jätä kenttä tyhjäksi. amp# kertoo, mitä tiedostoja se ei voinut muuttaa.
+
 ## Jos tunnisteita ei voi muuttaa
 
 - **Tiedosto on vain luku -tilassa.** amp# ei poista tätä suojausta. Napsauta Windowsissa tiedostoa hiiren oikealla painikkeella, valitse **Ominaisuudet** ja poista valinta kohdasta **Vain luku**. Voit tehdä saman koko kansiolle.
