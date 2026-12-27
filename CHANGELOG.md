@@ -4,6 +4,15 @@ amp# follows [semantic versioning](https://semver.org): a new major version may 
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-27
+
+- Ctrl+← and Ctrl+→ play the previous and next track.
+- **Tools → Find moved files…** finds music that was moved to another folder. The tracks keep their ratings, play counts and queues.
+- With several tracks selected, F4 changes the tags in all of their files at once.
+- The tags of the playing file can be changed on Windows.
+- Only one amp# can be open at a time. Two could overwrite each other's changes.
+- The logo in the About window opens the project's page. The earlier website is gone.
+
 ## 0.2.0 - 2026-12-27
 
 - The first beta of the new amp#. It replaces the .NET version (1.0.5) and can be installed at the same time with it. **File → Import from the previous version…** copies the albums, ratings, queues and settings without changing the old data.

@@ -16,6 +16,7 @@ import {
     faInfo,
     faLayerGroup,
     faListOl,
+    faMagnifyingGlass,
     faRectangleList,
     faRotateLeft,
     faScrewdriverWrench,
@@ -131,6 +132,11 @@ export const appMenuItems = (localize?: LocalizeFunction): MenuItems => [
                 label: localize?.("updateTags") ?? "updateTags",
                 icon: <FontAwesomeIcon icon={faArrowsRotate as IconProp} />,
             },
+            {
+                key: "findMoved",
+                label: localize?.("findMoved") ?? "findMoved",
+                icon: <FontAwesomeIcon icon={faMagnifyingGlass as IconProp} />,
+            },
         ],
     },
     {
@@ -159,6 +165,7 @@ export type MainMenuKeys =
     | "albums"
     | "backUp"
     | "clearQueue"
+    | "findMoved"
     | "help"
     | "importMenu"
     | "popStash"

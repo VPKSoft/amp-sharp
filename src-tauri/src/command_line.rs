@@ -1,6 +1,10 @@
 //! The command line options.
 
-use std::{ffi::OsString, path::PathBuf, sync::OnceLock};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Options {
@@ -28,7 +32,8 @@ pub fn options() -> &'static Options {
 
 /// Reads the command line. Returns the exit code if the application must not start.
 pub fn run() -> Option<i32> {
-    match parse(std::env::args_os().skip(1)) {
+    let folder = std::env::current_dir().unwrap_or_default();
+    match parse(std::env::args_os().skip(1), &folder) {
         Ok(Parsed::Start(options)) => {
             let _ = OPTIONS.set(options);
             None
@@ -46,13 +51,22 @@ pub fn run() -> Option<i32> {
     }
 }
 
+/// The options of another start of the application. It has checked them already.
+pub fn options_of_another_start(arguments: Vec<String>, folder: &Path) -> Options {
+    match parse(arguments.into_iter().skip(1).map(OsString::from), folder) {
+        Ok(Parsed::Start(options)) => options,
+        _ => Options::default(),
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Parsed {
     Start(Options),
     Print(String),
 }
 
-fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Parsed, String> {
+/// Relative paths are in the given folder.
+fn parse(arguments: impl IntoIterator<Item = OsString>, folder: &Path) -> Result<Parsed, String> {
     let mut options = Options::default();
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
@@ -70,7 +84,8 @@ fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Parsed, String
         };
         let file = arguments.next().filter(|file| !file.is_empty());
         let file = file.ok_or_else(|| format!("{name} needs a file name"))?;
-        *target = Some(std::path::absolute(&file).unwrap_or_else(|_| file.into()));
+        let file = folder.join(file);
+        *target = Some(std::path::absolute(&file).unwrap_or(file));
     }
     Ok(Parsed::Start(options))
 }
@@ -93,7 +108,8 @@ mod tests {
     use super::*;
 
     fn parse_text(arguments: &[&str]) -> Result<Parsed, String> {
-        parse(arguments.iter().map(OsString::from))
+        let folder = std::env::current_dir().unwrap();
+        parse(arguments.iter().map(OsString::from), &folder)
     }
 
     #[test]
@@ -111,6 +127,18 @@ mod tests {
             parse_text(&["--backup", "a.zip", "--help"]),
             Ok(Parsed::Print(_))
         ));
+    }
+
+    #[test]
+    fn another_start_has_its_own_folder() {
+        let folder = std::env::temp_dir();
+        let start = |arguments: &[&str]| {
+            let arguments = arguments.iter().map(ToString::to_string).collect();
+            options_of_another_start(arguments, &folder)
+        };
+        let options = start(&["amp", "--backup", "new.zip"]);
+        assert_eq!(options.backup, Some(folder.join("new.zip")));
+        assert_eq!(start(&["amp"]), Options::default());
     }
 
     #[test]

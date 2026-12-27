@@ -6,7 +6,7 @@
 
 use std::{
     error::Error,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{mpsc, Mutex},
     time::Duration,
 };
@@ -112,6 +112,38 @@ pub fn set_up(app: &mut App) -> Result<(), Box<dyn Error>> {
         service.startup.send_replace(Some(running));
     });
     Ok(())
+}
+
+/// Another copy of the application was started. It gives its options to this one and closes, because
+/// two copies would change the same library.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn on_another_start(app: &AppHandle, arguments: Vec<String>, folder: String) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    let options = command_line::options_of_another_start(arguments, folder.as_ref());
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let service = app.state::<PlayerService>();
+        if options.restore.is_some() {
+            service.problem("a backup can't be restored from the command line while amp# is open");
+        }
+        if let Some(target) = &options.backup {
+            if let Err(error) = save_backup(&app, target).await {
+                service.problem(error);
+            }
+        }
+        let _ = app.emit("startup-problems", ());
+    });
+}
+
+/// Saves the library and the settings to a zip file.
+pub async fn save_backup(app: &AppHandle, target: &Path) -> Result<(), String> {
+    let library = app.state::<PlayerService>().running().await?.library;
+    let saved = backup::back_up(&library, &files(app).await?, target).await;
+    saved.map_err(|error| error.to_string())
 }
 
 /// Takes another library into use. If that fails, the current one continues.

@@ -305,7 +305,11 @@ impl<A: Audio> Player<A> {
                     self.select_album(id).await?;
                 }
             }
-            Command::Reload => self.read_album().await?,
+            Command::Reload => {
+                // The files may have been found again.
+                self.failed.clear();
+                self.read_album().await?;
+            }
             Command::Play(id) => {
                 self.quiet_hours.user_changed_playback();
                 self.failures = 0;

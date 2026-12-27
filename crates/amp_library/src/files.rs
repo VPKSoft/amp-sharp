@@ -1,11 +1,19 @@
 //! Music files on the disk.
 
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use serde::Serialize;
 use sqlx::{Row, SqliteConnection};
 
-use crate::{blocking, Library, Result};
+use crate::{
+    blocking,
+    scan::{find_music, path_key, Monitor},
+    Library, Result,
+};
 
 /// The formats the player can play.
 pub const SUPPORTED_EXTENSIONS: [&str; 8] =
@@ -70,7 +78,97 @@ pub struct WmaReport {
     pub not_converted: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct MovedReport {
+    /// The track now uses the found file and keeps everything the user has done with it.
+    pub found: Vec<(String, String)>,
+    /// The found file was already in the library as its own track, so the tracks were combined.
+    pub combined: Vec<(String, String)>,
+    /// Several files or tracks match equally well, so nothing was changed.
+    pub ambiguous: Vec<String>,
+    pub not_found: Vec<String>,
+}
+
 impl Library {
+    /// Looks for the files of the missing tracks in a folder and its subfolders. Returns `None` and
+    /// changes nothing if this is cancelled.
+    pub async fn find_moved(
+        &self,
+        folder: PathBuf,
+        monitor: Arc<Monitor>,
+    ) -> Result<Option<MovedReport>> {
+        // Files may have been moved or returned after the application was started.
+        self.check_files().await?;
+        let rows: Vec<(i64, String, Option<i64>, String)> =
+            sqlx::query_as("SELECT id, path, file_size, state FROM track ORDER BY path")
+                .fetch_all(self.pool())
+                .await?;
+        let mut existing = HashMap::new();
+        let mut missing = Vec::new();
+        for (id, path, size, state) in rows {
+            if FileState::from_name(&state) == FileState::Missing {
+                missing.push(MissingFile { id, path, size });
+            } else {
+                existing.insert(path_key(&path), (id, path));
+            }
+        }
+        let worker = monitor.clone();
+        let (missing, files) = blocking(move || {
+            let names = missing.iter().map(|file| file_name(&file.path));
+            let names: HashSet<String> = names.collect();
+            let mut files: HashMap<String, Vec<FoundFile>> = HashMap::new();
+            for path in find_music(&[folder], &worker).music {
+                let Some(path) = path.to_str().map(String::from) else {
+                    continue;
+                };
+                let name = file_name(&path);
+                if names.contains(&name) {
+                    let size = Path::new(&path).metadata().ok();
+                    let size = size.and_then(|m| i64::try_from(m.len()).ok());
+                    files
+                        .entry(name)
+                        .or_default()
+                        .push(FoundFile { path, size });
+                }
+            }
+            (missing, files)
+        })
+        .await;
+        if monitor.is_cancelled() {
+            return Ok(None);
+        }
+
+        let mut report = MovedReport::default();
+        let mut transaction = self.pool().begin().await?;
+        for (track, file) in missing.iter().zip(choose_files(&missing, &files)) {
+            let (file, same_size) = match file {
+                Choice::File(file, same_size) => (file, same_size),
+                Choice::Ambiguous => {
+                    report.ambiguous.push(track.path.clone());
+                    continue;
+                }
+                Choice::None => {
+                    report.not_found.push(track.path.clone());
+                    continue;
+                }
+            };
+            if let Some((target, path)) = existing.get(&path_key(&file.path)) {
+                // Combining can't be undone, so the files must be the same.
+                if same_size {
+                    combine(&mut transaction, track.id, *target).await?;
+                    report.combined.push((track.path.clone(), path.clone()));
+                } else {
+                    report.not_found.push(track.path.clone());
+                }
+                continue;
+            }
+            set_path(&mut transaction, track.id, &file.path, file.size).await?;
+            report.found.push((track.path.clone(), file.path.clone()));
+        }
+        transaction.commit().await?;
+        Ok(Some(report))
+    }
+
     /// Looks for the converted files of the WMA tracks. This can be run again at any time.
     pub async fn relink_wma(&self) -> Result<WmaReport> {
         let mut transaction = self.pool().begin().await?;
@@ -85,6 +183,113 @@ impl Library {
         // able to save meanwhile.
         check_files(&mut *self.pool().acquire().await?).await
     }
+}
+
+struct MissingFile {
+    id: i64,
+    path: String,
+    size: Option<i64>,
+}
+
+struct FoundFile {
+    path: String,
+    size: Option<i64>,
+}
+
+enum Choice<'a> {
+    /// The file, and whether its size is the same as before.
+    File(&'a FoundFile, bool),
+    Ambiguous,
+    None,
+}
+
+/// How well a file matches: is the size the same, and how many names from the end of the paths are.
+type Score = (bool, usize);
+
+/// Without the same size, this many names must match: the file and two folders.
+const SAME_NAMES: usize = 3;
+
+/// Chooses the best file for each missing track. It must be better than the others, and only one
+/// track can have it.
+fn choose_files<'a>(
+    missing: &[MissingFile],
+    files: &'a HashMap<String, Vec<FoundFile>>,
+) -> Vec<Choice<'a>> {
+    let best: Vec<Option<(Score, Vec<&FoundFile>)>> = missing
+        .iter()
+        .map(|track| {
+            let scored = files.get(&file_name(&track.path))?.iter().map(|file| {
+                let same_size = track.size.is_some() && track.size == file.size;
+                ((same_size, same_names(&track.path, &file.path)), file)
+            });
+            let scored = scored.filter(|((size, names), _)| *size || *names >= SAME_NAMES);
+            let scored: Vec<_> = scored.collect();
+            let best = scored.iter().map(|(score, _)| *score).max()?;
+            let files = scored.iter().filter(|(score, _)| *score == best);
+            Some((best, files.map(|(_, file)| *file).collect()))
+        })
+        .collect();
+
+    let mut scores: HashMap<&str, Vec<Score>> = HashMap::new();
+    for (score, files) in best.iter().flatten() {
+        for file in files {
+            scores.entry(&file.path).or_default().push(*score);
+        }
+    }
+    best.iter()
+        .map(|best| match best {
+            None => Choice::None,
+            Some((score, files)) => match files[..] {
+                [file] => {
+                    let others = &scores[file.path.as_str()];
+                    if others.iter().any(|other| other > score) {
+                        Choice::None
+                    } else if others.iter().filter(|other| *other == score).count() > 1 {
+                        Choice::Ambiguous
+                    } else {
+                        Choice::File(file, score.0)
+                    }
+                }
+                _ => Choice::Ambiguous,
+            },
+        })
+        .collect()
+}
+
+/// The names of the folders and the file from the end of the path.
+fn names_from_end(path: &str) -> impl Iterator<Item = String> + '_ {
+    let separators = if cfg!(windows) {
+        &['/', '\\'][..]
+    } else {
+        &['/']
+    };
+    path.rsplit(separators).map(path_key)
+}
+
+fn file_name(path: &str) -> String {
+    names_from_end(path).next().unwrap_or_default()
+}
+
+fn same_names(a: &str, b: &str) -> usize {
+    let pairs = names_from_end(a).zip(names_from_end(b));
+    pairs.take_while(|(a, b)| a == b).count()
+}
+
+async fn set_path(
+    connection: &mut SqliteConnection,
+    id: i64,
+    path: &str,
+    size: Option<i64>,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE track SET path = ?, state = 'ok', file_size = ?, modified_at = datetime('now') WHERE id = ?",
+    )
+    .bind(path)
+    .bind(size)
+    .bind(id)
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 pub(crate) async fn relink_wma(connection: &mut SqliteConnection) -> Result<WmaReport> {
@@ -129,14 +334,7 @@ pub(crate) async fn relink_wma(connection: &mut SqliteConnection) -> Result<WmaR
             report.combined.push((path, existing.clone()));
             continue;
         }
-        sqlx::query(
-            "UPDATE track SET path = ?, state = 'ok', file_size = ?, modified_at = datetime('now') WHERE id = ?",
-        )
-        .bind(&converted)
-        .bind(size)
-        .bind(id)
-        .execute(&mut *connection)
-        .await?;
+        set_path(connection, id, &converted, size).await?;
         known.insert(converted.to_lowercase(), (id, converted.clone()));
         report.relinked.push((path, converted));
     }

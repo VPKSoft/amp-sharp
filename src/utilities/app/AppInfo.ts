@@ -6,8 +6,6 @@ export const appTitle = "amp#";
 export const copyrightHolder = "VPKSoft";
 /** The copyright year shown in the about dialog. */
 export const copyrightYear = "2026";
-/** The web site of the application. */
-export const appUrl = "https://www.vpksoft.net";
 /** The source code repository of the application. */
 export const sourceUrl = "https://github.com/VPKSoft/amp-sharp";
 /** The page where the application can be downloaded manually. */

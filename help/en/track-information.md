@@ -13,6 +13,12 @@ There are two sets of information:
 
 When amp# writes tags, it first changes a copy of the file and checks it. Only then does it replace the original.
 
+## Several tracks at once
+
+Select several tracks and press <kbd>F4</kbd> to change the tags in all of their files. A tag that isn't the same in all of them shows **Different values**.
+
+Only the tags with a check mark are changed. Writing to a field sets it. To remove a tag from the files, set the check mark and leave the field empty. amp# tells you which files it couldn't change.
+
 ## If the tags can't be changed
 
 - **The file is read-only.** amp# doesn't remove this protection. On Windows, right-click the file, choose **Properties** and clear **Read-only**. You can do the same for a whole folder.

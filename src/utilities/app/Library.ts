@@ -105,6 +105,18 @@ type AddReport = {
     unreadable: string[];
 };
 type UpdateReport = { updated: number; failed: string[] };
+type MovedReport = {
+    found: [string, string][];
+    combined: [string, string][];
+    ambiguous: string[];
+    not_found: string[];
+};
+
+/** The tags that several tracks can share (`SharedTags` in `shared_tags.rs`). */
+type SharedTag = Exclude<keyof FileTags, "title" | "track_number" | "lyrics">;
+/** The values that are the same in all files, or `null` if they differ. */
+type SharedTagsReport = { tags: Record<SharedTag, string | null>; unreadable: string[] };
+type TagChangeReport = { changed: number; unchanged: number; failed: string[]; cancelled: boolean };
 type CopyReport = { copied: number; existing: string[]; failed: string[] };
 
 type NamePreview = {
@@ -152,6 +164,15 @@ const addMusic = (albumId: number, paths: string[], progress: ProgressChannel) =
 /** Without an album, all tracks are updated. */
 const updateTags = (albumId: number | null, progress: ProgressChannel) =>
     invoke<UpdateReport | null>("update_tags", { albumId, progress });
+/** Checks which files exist, and returns the missing ones. */
+const getMissingFiles = () => invoke<string[]>("missing_files");
+const findMoved = (folder: string, progress: ProgressChannel) =>
+    invoke<MovedReport | null>("find_moved", { folder, progress });
+const getSharedTags = (trackIds: number[], progress: ProgressChannel) =>
+    invoke<SharedTagsReport | null>("shared_tags", { trackIds, progress });
+/** Writes only the given tags to the files. */
+const changeTags = (trackIds: number[], changes: Partial<Record<SharedTag, string>>, progress: ProgressChannel) =>
+    invoke<TagChangeReport>("change_tags", { trackIds, changes, progress });
 const copySavedQueue = (id: number, folder: string, progress: ProgressChannel) =>
     invoke<CopyReport>("copy_saved_queue", { id, folder, progress });
 const cancelTask = () => invoke<void>("cancel_task");
@@ -174,10 +195,13 @@ export type {
     CopyReport,
     FileTags,
     ImportReport,
+    MovedReport,
     NamePreview,
     ProgressChannel,
     SavedQueue,
     SavedQueueItem,
+    SharedTag,
+    TagChangeReport,
     TaskProgress,
     Track,
     TrackDetails,
@@ -189,17 +213,21 @@ export {
     backUp,
     cancelTask,
     changeSavedQueue,
+    changeTags,
     copySavedQueue,
     createAlbum,
     createSavedQueue,
     deleteAlbum,
     deleteSavedQueue,
+    findMoved,
     formatDate,
     getAlbums,
     getGroupSizes,
     getImportSource,
+    getMissingFiles,
     getSavedQueueItems,
     getSavedQueues,
+    getSharedTags,
     getTrackDetails,
     getTrackImage,
     getTracks,

@@ -8,9 +8,12 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
+use amp_core::TrackId;
 use amp_library::{
-    backup::{self, prepare_restore},
+    backup::prepare_restore,
+    files::MovedReport,
     scan::{AddReport, CopyReport, Monitor, Progress, UpdateReport},
+    SharedTags, SharedTagsReport, TagChangeReport,
 };
 use amp_player::Command;
 use tauri::{ipc::Channel, AppHandle, State};
@@ -109,6 +112,71 @@ pub async fn update_tags(
     Ok(report)
 }
 
+/// Checks the files of the library, and returns the paths of the missing ones.
+#[tauri::command]
+pub async fn missing_files(
+    app: AppHandle,
+    service: State<'_, PlayerService>,
+) -> Result<Vec<String>, String> {
+    let running = service.running().await?;
+    let missing = running.library.check_files().await;
+    let missing = missing.map_err(|e| e.to_string())?;
+    running.handle.send(Command::Reload);
+    changed(&app).await;
+    Ok(missing)
+}
+
+/// Looks for the missing files in a folder. The result is `None` if this was cancelled.
+#[tauri::command]
+pub async fn find_moved(
+    folder: PathBuf,
+    progress: Channel<Progress>,
+    app: AppHandle,
+    service: State<'_, PlayerService>,
+    task: State<'_, CurrentTask>,
+) -> Result<Option<MovedReport>, String> {
+    let running = service.running().await?;
+    let find = |monitor| running.library.find_moved(folder, monitor);
+    let report = task.run(progress, find).await?;
+    if report.is_some() {
+        running.handle.send(Command::Reload);
+        changed(&app).await;
+    }
+    Ok(report)
+}
+
+/// The tags that are the same in the files of the tracks. The result is `None` if this was cancelled.
+#[tauri::command]
+pub async fn shared_tags(
+    track_ids: Vec<i64>,
+    progress: Channel<Progress>,
+    service: State<'_, PlayerService>,
+    task: State<'_, CurrentTask>,
+) -> Result<Option<SharedTagsReport>, String> {
+    let library = service.running().await?.library;
+    let ids: Vec<_> = track_ids.into_iter().map(TrackId).collect();
+    let read = |monitor| library.shared_tags(&ids, monitor);
+    task.run(progress, read).await
+}
+
+/// Writes the same tags to the files of several tracks.
+#[tauri::command]
+pub async fn change_tags(
+    track_ids: Vec<i64>,
+    changes: SharedTags,
+    progress: Channel<Progress>,
+    app: AppHandle,
+    service: State<'_, PlayerService>,
+    task: State<'_, CurrentTask>,
+) -> Result<TagChangeReport, String> {
+    let library = service.running().await?.library;
+    let ids: Vec<_> = track_ids.into_iter().map(TrackId).collect();
+    let change = |monitor| library.change_tags(&ids, changes, monitor);
+    let report = task.run(progress, change).await?;
+    changed(&app).await;
+    Ok(report)
+}
+
 /// Copies the files of a saved queue to a folder.
 #[tauri::command]
 pub async fn copy_saved_queue(
@@ -125,15 +193,8 @@ pub async fn copy_saved_queue(
 
 /// Saves the library and the settings to a zip file. The playback continues.
 #[tauri::command]
-pub async fn back_up(
-    path: PathBuf,
-    app: AppHandle,
-    service: State<'_, PlayerService>,
-) -> Result<(), String> {
-    let library = service.running().await?.library;
-    let files = player::files(&app).await?;
-    let saved = backup::back_up(&library, &files, &path).await;
-    saved.map_err(|e| e.to_string())
+pub async fn back_up(path: PathBuf, app: AppHandle) -> Result<(), String> {
+    player::save_backup(&app, &path).await
 }
 
 /// Replaces the library and the settings with a backup. An unusable backup changes nothing.

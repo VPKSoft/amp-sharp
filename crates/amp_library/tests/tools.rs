@@ -12,7 +12,7 @@ use amp_library::{
     files::FileState,
     scan::{Monitor, Progress},
     tags::{read_picture, read_tags, write_tags, FileTags},
-    AlbumTrack, Error, Library, QueueKind, TrackInfo,
+    AlbumTrack, Error, Library, QueueKind, SharedTags, TrackInfo,
 };
 use tempfile::TempDir;
 
@@ -444,4 +444,163 @@ async fn the_library_is_replaced_only_when_the_new_one_is_ready() {
     let kept = Library::open(&path).await.unwrap();
     assert_eq!(kept.albums().await.unwrap()[0].name, "Changed");
     kept.close().await;
+}
+
+#[tokio::test]
+async fn moved_files_are_found_and_keep_their_ratings() {
+    let test = Test::new().await;
+    let named = |artist: &str| tags(artist, "Song");
+    test.tagged("old/A/One/01.mp3", named("First")).await;
+    test.tagged("old/B/One/01.mp3", named("Second one")).await;
+    test.tagged("old/edited/a/b/02.mp3", named("Edited")).await;
+    test.tagged("old/gone.mp3", named("Gone")).await;
+    test.tagged("old/copied.mp3", named("Copied")).await;
+    test.tagged("old/again.mp3", named("Again")).await;
+    test.add(&test.music()).await;
+    let old = test.tracks().await;
+    let ids: Vec<TrackId> = old.iter().map(|track| track.track_id).collect();
+    test.library.set_rating(&ids, Some(900)).await.unwrap();
+
+    let new = test.folder.path().join("new");
+    fs::rename(test.music().join("old"), &new).unwrap();
+    fs::remove_file(new.join("gone.mp3")).unwrap();
+    // Two equal copies: neither is chosen.
+    for copy in ["x", "y"] {
+        fs::create_dir(new.join(copy)).unwrap();
+        fs::copy(new.join("copied.mp3"), new.join(copy).join("copied.mp3")).unwrap();
+    }
+    fs::remove_file(new.join("copied.mp3")).unwrap();
+    // The size changes, but the folders are the same.
+    let edited = new.join("edited/a/b/02.mp3");
+    let long = tags(&"Long name ".repeat(200), "Song");
+    write_tags(&edited, &long).await.unwrap();
+    // The user already added one of the files again.
+    test.add(&new.join("again.mp3")).await;
+
+    let cancelled = quiet();
+    cancelled.cancel();
+    let find = |monitor| test.library.find_moved(new.clone(), monitor);
+    assert_eq!(find(cancelled).await.unwrap(), None);
+
+    let report = find(quiet()).await.unwrap().unwrap();
+    let name = |path: &String| Path::new(path).file_name().unwrap().to_owned();
+    assert_eq!(report.found.len(), 3, "{report:?}");
+    assert_eq!(report.combined.len(), 1, "{report:?}");
+    assert_eq!(
+        report.ambiguous.iter().map(name).collect::<Vec<_>>(),
+        ["copied.mp3"]
+    );
+    assert_eq!(
+        report.not_found.iter().map(name).collect::<Vec<_>>(),
+        ["gone.mp3"]
+    );
+
+    let tracks = test.tracks().await;
+    assert_eq!(tracks.len(), 6);
+    assert!(tracks.iter().all(|track| track.rating == Some(900)));
+    for before in old.iter().filter(|t| t.path.contains("01.mp3")) {
+        let after = tracks
+            .iter()
+            .find(|t| t.track_id == before.track_id)
+            .unwrap();
+        assert_eq!(
+            (after.state, &after.artist),
+            (FileState::Ok, &before.artist)
+        );
+        let (file, _) = read_tags(Path::new(&after.path)).await.unwrap();
+        assert_eq!(Some(file.artist), after.artist);
+    }
+    // Nothing more is found.
+    let report = find(quiet()).await.unwrap().unwrap();
+    assert!(report.found.is_empty() && report.combined.is_empty());
+}
+
+#[tokio::test]
+async fn a_file_of_another_track_is_not_taken() {
+    let test = Test::new().await;
+    test.tagged("old/A/01.mp3", tags("Artist", "Song")).await;
+    test.add(&test.music()).await;
+    fs::remove_dir_all(test.music()).unwrap();
+    // The same name and one folder aren't enough when the size differs.
+    test.tagged("new/A/01.mp3", tags(&"Other ".repeat(300), "Song"))
+        .await;
+    let report = test.library.find_moved(test.music(), quiet()).await;
+    let report = report.unwrap().unwrap();
+    assert_eq!((report.found.len(), report.not_found.len()), (0, 1));
+}
+
+#[tokio::test]
+async fn the_tags_of_several_files_are_changed() {
+    let test = Test::new().await;
+    let file = |artist: &str, title: &str| FileTags {
+        album: "Same".into(),
+        comment: "Old".into(),
+        ..tags(artist, title)
+    };
+    let one = test.tagged("1.mp3", file("One", "First")).await;
+    let two = test.tagged("2.mp3", file("Two", "Second")).await;
+    let locked = test.tagged("3.mp3", file("Two", "Third")).await;
+    test.add(&test.music()).await;
+    let ids: Vec<TrackId> = test.tracks().await.iter().map(|t| t.track_id).collect();
+
+    let shared = test.library.shared_tags(&ids, quiet()).await;
+    let shared = shared.unwrap().unwrap().tags;
+    assert_eq!((shared.artist, shared.album), (None, Some("Same".into())));
+    assert_eq!(shared.genre, Some(String::new()));
+
+    let read_only = |value| {
+        let mut permissions = fs::metadata(&locked).unwrap().permissions();
+        permissions.set_readonly(value);
+        fs::set_permissions(&locked, permissions).unwrap();
+    };
+    read_only(true);
+    let changes = SharedTags {
+        artist: Some(" Two ".into()),
+        comment: Some(String::new()),
+        ..Default::default()
+    };
+    let change = |monitor| test.library.change_tags(&ids, changes.clone(), monitor);
+    let report = change(quiet()).await.unwrap();
+    assert_eq!((report.changed, report.failed.len()), (2, 1), "{report:?}");
+    let report = change(quiet()).await.unwrap();
+    assert_eq!((report.unchanged, report.failed.len()), (2, 1));
+    read_only(false);
+
+    for (path, title) in [(&one, "First"), (&two, "Second")] {
+        let (tags, _) = read_tags(path).await.unwrap();
+        let actual = [&tags.artist, &tags.title, &tags.album, &tags.comment];
+        assert_eq!(actual, ["Two", title, "Same", ""]);
+    }
+    let artists = test.tracks().await.into_iter().map(|t| t.artist);
+    assert!(artists
+        .into_iter()
+        .all(|artist| artist.as_deref() == Some("Two")));
+
+    let cancelled = quiet();
+    cancelled.cancel();
+    let report = change(cancelled).await.unwrap();
+    assert!(report.cancelled && report.changed == 0);
+}
+
+#[tokio::test]
+async fn the_tags_of_a_playing_file_are_changed() {
+    use std::io::Read;
+    let test = Test::new().await;
+    let path = test.tagged("a.mp3", tags("Artist", "Song")).await;
+    let before = fs::read(&path).unwrap();
+    let mut playing = fs::File::open(&path).unwrap();
+    write_tags(&path, &tags("Changed", "Song")).await.unwrap();
+    assert_eq!(read_tags(&path).await.unwrap().0.artist, "Changed");
+    // The player still reads the old file, and no copies are left.
+    let mut rest = Vec::new();
+    playing.read_to_end(&mut rest).unwrap();
+    assert_eq!(rest, before);
+    assert_eq!(fs::read_dir(test.music()).unwrap().count(), 1);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const TEMPORARY: u32 = 0x100;
+        let attributes = fs::metadata(&path).unwrap().file_attributes();
+        assert_eq!(attributes & TEMPORARY, 0);
+    }
 }

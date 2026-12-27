@@ -40,3 +40,5 @@ amp# uses the internet only when you open **Help → About**, which looks for a 
 | `-r`, `--restore <file>` | Restores a backup and starts amp# |
 | `-h`, `--help` | Shows the options |
 | `-V`, `--version` | Shows the version |
+
+Only one amp# can be open at a time, because two would change the same data. Starting it again shows the open window. `--backup` works also then, but `--restore` doesn't: close amp# first, or use the menu.

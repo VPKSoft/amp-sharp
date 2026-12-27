@@ -31,14 +31,7 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { useTauriUpdater } from "../../hooks/UseTauriUpdater";
 import { useTranslate } from "../../localization/Localization";
-import {
-    appTitle,
-    appUrl,
-    copyrightHolder,
-    copyrightYear,
-    manualDownloadUrl,
-    sourceUrl,
-} from "../../utilities/app/AppInfo";
+import { appTitle, copyrightHolder, copyrightYear, manualDownloadUrl, sourceUrl } from "../../utilities/app/AppInfo";
 import { GithubLogo, LogoImage } from "../../utilities/app/Images";
 import { useNotify } from "../../utilities/app/Notify";
 import type { CommonProps } from "../Types";
@@ -72,11 +65,6 @@ let AboutPopup = ({ className, id, visible, onClose }: AboutPopupProps) => {
     // Get the current version.
     React.useEffect(() => {
         void getVersion().then(setAppVersion);
-    }, []);
-
-    // Open the application web site when the corresponding component is clicked.
-    const openAppUrl = React.useCallback(() => {
-        void open(appUrl);
     }, []);
 
     // Open the source code repository when the corresponding component is clicked.
@@ -163,7 +151,7 @@ SOFTWARE."
                     <img
                         src={LogoImage}
                         className="LogoImage"
-                        onClick={openAppUrl}
+                        onClick={openGitHubUrl}
                     />
 
                     <img

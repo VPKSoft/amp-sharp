@@ -40,3 +40,5 @@ amp# käyttää internetiä vain, kun avaat **Ohje → Tietoja**, jolloin se ets
 | `-r`, `--restore <tiedosto>` | Palauttaa varmuuskopion ja käynnistää amp#:n |
 | `-h`, `--help` | Näyttää valitsimet |
 | `-V`, `--version` | Näyttää version |
+
+Vain yksi amp# voi olla auki kerrallaan, koska kaksi muuttaisi samoja tietoja. Uusi käynnistys tuo avoinna olevan ikkunan esiin. `--backup` toimii silloinkin, mutta `--restore` ei: sulje amp# ensin tai käytä valikkoa.
