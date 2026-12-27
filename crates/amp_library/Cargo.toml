@@ -1,6 +1,6 @@
 [package]
 name = "amp_library"
-version = "0.1.0"
+version.workspace = true
 description = "The music library of amp#: the database, backups and importing the data of the .NET version"
 edition = "2021"
 license = "MIT"

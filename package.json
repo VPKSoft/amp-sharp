@@ -11,6 +11,8 @@
         "tauri": "tauri",
         "test-release": "tauri build --no-bundle",
         "release": "tauri build",
+        "version-check": "node scripts/version.mjs check",
+        "new-version": "node scripts/version.mjs",
         "lint": "biome lint && biome format && biome check",
         "lint-fix": "biome lint --write && biome format --write && biome check --write",
         "stop-dev": "node scripts/stop-dev.mjs"

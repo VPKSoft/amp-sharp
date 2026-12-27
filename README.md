@@ -6,7 +6,21 @@ A music player for large local music collections on Windows, Linux and macOS.
 
 The name is read "amp sharp". In music, a sharp (♯) raises the pitch of a note by one semitone. The `#` originally referred to C#, the language of the [previous version](https://github.com/VPKSoft/amp-multi).
 
-**amp# is still being developed, and there are no installers yet.** Until then, build it from the source or use the previous version.
+**amp# is in beta.** You can install it at the same time with the previous version. They keep their data in different places.
+
+## Installing
+
+The installers of the published versions are on the [releases page](https://github.com/VPKSoft/amp-sharp/releases).
+
+| System | File | Notes |
+|---|---|---|
+| Windows | `amp-sharp_…_x64-setup.exe` | Installs for the current user. If SmartScreen warns about the file, choose **More info → Run anyway**. |
+| Debian, Ubuntu | `amp-sharp_…_amd64.deb` | `sudo apt install ./amp-sharp_…_amd64.deb` |
+| Fedora, openSUSE | `amp-sharp-…x86_64.rpm` | |
+| Other Linux | `amp-sharp_…_amd64.AppImage` | Allow running the file as a program first. |
+| macOS (Apple silicon) | `amp-sharp_…_aarch64.dmg` | After the first try to open it, choose **System Settings → Privacy & Security → Open Anyway**. |
+
+Windows and macOS warn because the installers don't have a paid code-signing certificate. The updates that amp# installs itself (**Help → About**) are signed with its own key and checked.
 
 ## Features
 
@@ -100,7 +114,16 @@ You need [Node.js](https://nodejs.org), [Rust](https://rustup.rs) and the [prere
 - `npm test` and `cargo test --workspace` run the tests.
 - `npm run lint` checks the code; `npm run lint-fix` fixes what it can.
 - `npm run test-release` makes a release build without installers.
-- `npm run release` makes a release build with installers.
+- `npm run release` makes a release build with installers, in `target/release/bundle`.
+
+### Releasing
+
+1. Write the changes under "Unreleased" in [CHANGELOG.md](CHANGELOG.md).
+2. Run `npm run new-version -- minor` (or `major`, `patch`, or a version such as `1.0.0`), and merge the change to `main` with a pull request.
+3. A workflow then tags the version, builds and tests the installers on every system, and makes a **draft** release.
+4. Publish the draft on GitHub. After that, installed copies find the update.
+
+The workflow needs the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in the `Release` environment. Their public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. Keep a copy of the key and its password: without them, installed copies can't be updated any more.
 
 ## License
 

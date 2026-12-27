@@ -1,6 +1,6 @@
 [package]
 name = "amp_player"
-version = "0.1.0"
+version.workspace = true
 description = "The player of amp#: audio output, decoding and the playback logic, without user interface code"
 edition = "2021"
 license = "MIT"

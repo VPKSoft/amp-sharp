@@ -24,6 +24,10 @@ Tuonti korvaa kaiken nykyisessä kirjastossa. Se kertoo, mitkä musiikkitiedosto
 
 Sulje amp#, ennen kuin kopioit tai muutat näitä tiedostoja itse.
 
+## Päivittäminen
+
+**Ohje → Tietoja** kertoo, onko uutta versiota saatavilla. **Päivitä** lataa sen, ja **Asenna ja käynnistä uudelleen** ottaa sen käyttöön. Kirjastosi ja asetuksesi säilyvät.
+
 ## Internet
 
 amp# käyttää internetiä vain, kun avaat **Ohje → Tietoja**, jolloin se etsii uutta versiota. Tämä ohje ja kaikki muu toimii ilman sitä.

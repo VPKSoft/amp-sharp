@@ -24,6 +24,10 @@ The import replaces everything in the current library. It shows which music file
 
 Close amp# before you copy or change these files yourself.
 
+## Updating
+
+**Help → About** tells if there is a new version. **Update** downloads it, and **Install and restart** takes it into use. Your library and settings are kept.
+
 ## Internet
 
 amp# uses the internet only when you open **Help → About**, which looks for a new version. This help and everything else works without it.

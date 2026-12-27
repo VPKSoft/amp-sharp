@@ -10,8 +10,8 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm run build`: type check (`tsc`) and build the frontend into `dist/`. `npx tsc --noEmit` only type checks.
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
 - `npm test`: the frontend tests (Vitest). `cargo test --workspace`: the Rust tests.
-- `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles.
-- `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
+- `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles; it doesn't sign, so it needs no key.
+- `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. `checks.yml` runs the checks on pull requests, on every system.
 - Single Rust test: `cargo test -p amp --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
@@ -89,6 +89,14 @@ The native title bar is disabled (`decorations: false`); `WindowTitle.tsx` draws
 ### Updater
 
 `useTauriUpdater` (used by `AboutPopup`) checks, downloads, then installs as separate steps. On Windows, installing exits the app immediately, so nothing after `update.install()` runs. Instead, `schedule_relaunch_after_update` starts a copy of the executable from the temp directory in watcher mode, which waits for the installer and starts the new version (`src-tauri/src/relaunch.rs`). `main.rs` must therefore check `run_watcher_if_requested()` before starting Tauri. Other platforms relaunch from the frontend.
+
+### Releases
+
+- The installers use the name `amp-sharp` (`productName`), not `amp#`. The .NET version is registered in Windows as `amp#`, so the same name would make the installer offer to remove it, and its uninstaller can delete the user's old data. Never change `productName` or `identifier` after the first release. In the user interface the name is `appTitle`, "amp#".
+- The version is in `package.json`; change it only with `npm run new-version`, and write the changes to `CHANGELOG.md`. Merging a pull request that changes it starts a release: `version-tag.yml` tags it, and `release.yml` builds, signs, tests and makes a draft release. Installed copies see the update only after someone publishes the draft. Pre-releases such as `1.0.0-beta.1` aren't offered as updates.
+- `tauri.signed.conf.json` turns on signing in the workflow. Never read, print or commit the private key or its password.
+- `scripts/test-installer.mjs` installs and removes the program and deletes its data, so it is only for the clean machines of CI. It refuses to run where amp# has been used.
+- The icon is `src-tauri/icons/icon.svg`, with copies in `src/img/LogoOnly.svg` and `src/img/app-icon.svg`. After changing it, run `npx tauri icon src-tauri/icons/icon.svg`, delete the `android`, `ios` and `64x64.png` it makes, and take the help's screenshots again.
 
 ### Menu and toolbar
 

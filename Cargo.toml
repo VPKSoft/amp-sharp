@@ -2,6 +2,10 @@
 members = ["src-tauri", "crates/amp_core", "crates/amp_library", "crates/amp_player"]
 resolver = "2"
 
+# Changed only with scripts/version.mjs.
+[workspace.package]
+version = "0.1.0"
+
 # The random selection goes through the whole album, which is slow without optimization.
 [profile.dev.package.amp_core]
 opt-level = 2

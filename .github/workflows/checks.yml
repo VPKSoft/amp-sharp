@@ -1,15 +1,18 @@
-name: Lint & Test deployment package
+name: Checks
+
 on:
+  pull_request:
   workflow_dispatch:
-  
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  release:
-    environment: Release
-    env: 
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}      
-    permissions:
-      contents: write
+  checks:
     strategy:
       fail-fast: false
       matrix:
@@ -26,32 +29,48 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-24.04'
-        # You can remove libayatana-appindicator3-dev if you don't use the system tray feature.
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev build-essential libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
 
       - name: Rust setup
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: '. -> target'
 
-      - name: Sync node version and setup cache
+      - name: Setup Node and npm cache
         uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: 'npm' # Set this to npm, yarn or pnpm.
+          cache: 'npm'
 
       - name: Install frontend dependencies
-        # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
-        run: npm ci # Change this to npm, yarn or pnpm.
-        
+        run: npm ci
+
+      - name: Version check
+        run: npm run version-check
+
       - name: Lint
-        run:  npm run lint
-        
-      - name: Test deploy
-        run: npm run tauri build
+        run: npm run lint
+
+      - name: Frontend tests
+        run: npm test
+
+      - name: Build the frontend
+        # Also checks the types. The Rust code needs the result in dist.
+        run: npm run build
+
+      - name: Rust format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --workspace

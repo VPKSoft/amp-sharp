@@ -217,7 +217,6 @@ let App = ({ className, id }: AppProps) => {
                 id="about-popup"
                 visible={aboutPopupVisible}
                 onClose={aboutPopupClose}
-                textColor="white"
             />
             {updateSettings && (
                 <PreferencesPopup
