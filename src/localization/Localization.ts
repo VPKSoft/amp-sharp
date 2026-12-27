@@ -71,14 +71,14 @@ export const useTranslate = () => {
     return { translate, i18n, setLocale };
 };
 
-// A type for a single locale with an English name.
+// A type for a single locale with its name in its own language.
 export type LocaleCodeName = {
     code: Locales;
     name: string;
 };
 
-// Create an array of the supported locales with their English names.
+// Create an array of the supported locales with their names in their own languages.
 export const currentLocales: LocaleCodeName[] = [
-    { code: "fi", name: "Finnish" },
+    { code: "fi", name: "suomi" },
     { code: "en", name: "English" },
 ];

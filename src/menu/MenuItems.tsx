@@ -2,6 +2,7 @@ import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
     faArrowsRotate,
     faArrowUpFromBracket,
+    faBook,
     faBoxArchive,
     faCircleQuestion,
     faCompactDisc,
@@ -138,6 +139,11 @@ export const appMenuItems = (localize?: LocalizeFunction): MenuItems => [
         icon: <FontAwesomeIcon icon={faCircleQuestion as IconProp} />,
         children: [
             {
+                key: "help",
+                label: localize?.("help") ?? "Help",
+                icon: <FontAwesomeIcon icon={faBook as IconProp} />,
+            },
+            {
                 key: "aboutMenu",
                 label: localize?.("aboutMenu") ?? "About",
                 icon: <FontAwesomeIcon icon={faInfo as IconProp} />,
@@ -153,6 +159,7 @@ export type MainMenuKeys =
     | "albums"
     | "backUp"
     | "clearQueue"
+    | "help"
     | "importMenu"
     | "popStash"
     | "restore"

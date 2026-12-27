@@ -94,9 +94,17 @@ The native title bar is disabled (`decorations: false`); `WindowTitle.tsx` draws
 
 `MenuItems.tsx` (menu) and `ToolbarItems.tsx` (toolbar) define the items. Both use the `MenuKeys` type, and their clicks all go to the `onMenuItemClick` switch in `App.tsx`. On mobile the menu is shown in a drawer.
 
+### Help
+
+The help is Markdown in `help/en` and `help/fi`. It is built into the app (`src/utilities/app/Help.ts`, `HelpPopup.tsx`) and can also be read on GitHub, so links must be plain file names such as `queues.md`.
+
+- When a feature, a menu text or a shortcut changes, update both languages. A new page also goes to `helpPages`. The tests check the pages, links and images.
+- The instructions for converting WMA files are in `README.md` and in `convert-wma.md` of both languages. A test checks that the commands are the same, so change all three.
+- Take the screenshots from an invented library, never from the user's own, because the repository is public. The window is 900 × 720. Leave out personal paths and device names.
+
 ### Localization
 
-- Strings are in `src/localization/{en,fi}/{ui,messages,settings}.json`. Add each key to both languages. `useTranslate` searches all three files without a namespace prefix, so keys must be unique across them; valid keys are typed from the English files.
+- Strings are in `src/localization/{en,fi}/{ui,messages,settings}.json`. Add each key to both languages. `useTranslate` searches all three files without a namespace prefix, so keys must be unique across them; valid keys are typed from the English files. `Localization.test.ts` also finds missing and unused keys.
 - A new language or file must be registered in `Localization.ts` (`localizationResources`, and `currentLocales` for languages).
 - Backend localization is optional and not set up; `src/localization/rust_i18n_transform` (a separate npm package) converts the JSON files for the `rust-i18n` crate.
 

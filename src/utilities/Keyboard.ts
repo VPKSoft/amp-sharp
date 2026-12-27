@@ -29,6 +29,7 @@ export type KeyAction =
               | "clearSearch"
               | "focusList"
               | "focusSearch"
+              | "help"
               | "play"
               | "popStash"
               | "quit"
@@ -49,6 +50,7 @@ export type KeyAction =
       };
 
 const functionKeys: Partial<Record<string, KeyAction>> = {
+    F1: { type: "help" },
     F2: { type: "rename" },
     F3: { type: "savedQueues" },
     F4: { type: "trackInfo" },
