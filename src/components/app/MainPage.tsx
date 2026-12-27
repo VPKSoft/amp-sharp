@@ -41,6 +41,7 @@ import {
 } from "../../utilities/Selection";
 import { AddMusicPopup } from "../popups/AddMusicPopup";
 import { AlbumsPopup } from "../popups/AlbumsPopup";
+import { HelpPopup } from "../popups/HelpPopup";
 import { ImportPopup } from "../popups/ImportPopup";
 import { RenamePopup } from "../popups/RenamePopup";
 import { SavedQueuesPopup } from "../popups/SavedQueuesPopup";
@@ -454,7 +455,8 @@ let MainPage = ({
                 }
                 break;
             case "albums":
-                setDialog({ type: "albums" });
+            case "help":
+                setDialog({ type: action.type });
                 break;
             case "saveQueue":
                 onSaveQueue();
@@ -635,6 +637,13 @@ let MainPage = ({
                     translate={translate}
                 />
             )}
+            {dialog?.type === "help" && (
+                <HelpPopup
+                    id={`${id}-help`}
+                    onClose={closeDialog}
+                    translate={translate}
+                />
+            )}
             {dialog?.type === "addMusic" && (
                 <AddMusicPopup
                     id={`${id}-add`}
@@ -734,7 +743,7 @@ type MainAction = KeyAction | { type: MainMenuKeys };
 
 /** The open dialog. The older ones have their own states. */
 type Dialog =
-    | { type: "albums" | "savedQueues" | "updateTags" }
+    | { type: "albums" | "help" | "savedQueues" | "updateTags" }
     | { type: "addMusic"; albumId: number; paths: string[] }
     | { type: "saveQueue"; kinds: QueueKind[] }
     | { type: "trackInfo"; trackId: number };

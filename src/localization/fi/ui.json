@@ -2,8 +2,7 @@
     "fileMenu": "Tiedosto",
     "aboutMenu": "Tietoja",
     "exitMenu": "Lopeta",
-    "helpMenu": "Apu",
-    "enterNameHolder": "Anna nimi...",
+    "helpMenu": "Ohje",
     "about": "Tietoja",
     "copyright": "Tekijänoikeus",
     "license": "Lisenssi",
@@ -112,7 +111,6 @@
     "discard": "Hylkää",
     "notInAlbum": "Ei albumissa",
     "addTitle": "Lisätään musiikkia",
-    "copyTitle": "Kopioidaan tiedostoja",
     "taskSearching": "Tiedostoja löytynyt: {{count}}",
     "taskProgress": "{{done}} / {{total}}",
     "taskCancelled": "Peruutettu. Mitään ei muutettu.",
@@ -157,5 +155,7 @@
     "importReplace": "Tämä korvaa nykyisen kirjaston: sen albumit, arvosanat ja jonot. Siitä jää kopio, mutta tee ensin varmuuskopio, jos tarvitset sitä.",
     "restoreTitle": "Palautetaanko varmuuskopio?",
     "restoreInfo": "Varmuuskopio korvaa nykyisen kirjaston ja asetukset, ja toisto pysähtyy. Nykyisestä kirjastosta jää kopio.",
-    "chooseBackup": "Valitse varmuuskopio…"
+    "chooseBackup": "Valitse varmuuskopio…",
+    "help": "Ohje…",
+    "helpTitle": "Ohje"
 }

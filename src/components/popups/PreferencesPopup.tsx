@@ -79,7 +79,7 @@ let PreferencesPopup = ({
     }, [settings]);
 
     // Memoize the popup title.
-    const title = React.useMemo(() => translate("settings"), [translate]);
+    const title = React.useMemo(() => translate("preferences"), [translate]);
 
     // Save the locale Lookup value into the internal state.
     const onLocaleValueChanged = React.useCallback(

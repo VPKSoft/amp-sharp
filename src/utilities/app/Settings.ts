@@ -23,6 +23,7 @@ SOFTWARE.
 */
 
 import { invoke } from "@tauri-apps/api/core";
+import i18next from "i18next";
 import * as React from "react";
 import type { Locales } from "../../localization/Localization";
 
@@ -162,7 +163,7 @@ const loadSettings = async () => {
 const saveSettings = async (settings: Settings) => {
     const saved = (await invoke("save_settings", { config: settings })) as boolean;
     if (!saved) {
-        throw new Error("Failed to save the settings file.");
+        throw new Error(i18next.t("saveFailed", { ns: "settings" }));
     }
 };
 

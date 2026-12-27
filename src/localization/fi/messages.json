@@ -13,6 +13,5 @@
     "restoreFailed": "Palautus epäonnistui: {{error}}",
     "queueSaved": "Jono tallennettiin.",
     "queueEmpty": "Jono on tyhjä.",
-    "operationFailed": "Epäonnistui: {{error}}",
-    "saved": "Tallennettu."
+    "operationFailed": "Epäonnistui: {{error}}"
 }

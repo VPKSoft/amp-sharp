@@ -13,6 +13,5 @@
     "restoreFailed": "Restoring failed: {{error}}",
     "queueSaved": "The queue was saved.",
     "queueEmpty": "The queue is empty.",
-    "operationFailed": "Failed: {{error}}",
-    "saved": "Saved."
+    "operationFailed": "Failed: {{error}}"
 }

@@ -3,7 +3,6 @@
     "aboutMenu": "About",
     "exitMenu": "Exit",
     "helpMenu": "Help",
-    "enterNameHolder": "Enter a name...",
     "about": "About",
     "copyright": "Copyright",
     "license": "License",
@@ -112,7 +111,6 @@
     "discard": "Discard",
     "notInAlbum": "Not in the album",
     "addTitle": "Adding music",
-    "copyTitle": "Copying files",
     "taskSearching": "Files found: {{count}}",
     "taskProgress": "{{done}} of {{total}}",
     "taskCancelled": "Cancelled. Nothing was changed.",
@@ -157,5 +155,7 @@
     "importReplace": "This replaces the current library: its albums, ratings and queues. A copy of it is kept, but back it up first if you need it.",
     "restoreTitle": "Restore a backup?",
     "restoreInfo": "The backup replaces the current library and settings, and the playback stops. A copy of the current library is kept.",
-    "chooseBackup": "Choose a backup…"
+    "chooseBackup": "Choose a backup…",
+    "help": "Help…",
+    "helpTitle": "Help"
 }
