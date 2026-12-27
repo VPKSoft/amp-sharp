@@ -11,7 +11,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
 - `npm test`: the frontend tests (Vitest). `cargo test --workspace`: the Rust tests.
 - `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles; it doesn't sign, so it needs no key.
-- `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. `checks.yml` runs the checks on pull requests, on every system.
+- `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. `checks.yml` runs the checks on pull requests, on every system. It skips pull requests that change only files listed in its `paths-ignore`, such as `docs/`.
 - Single Rust test: `cargo test -p amp --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
