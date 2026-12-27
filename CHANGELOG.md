@@ -1,6 +1,6 @@
 # Changes
 
-amp# follows [semantic versioning](https://semver.org): a new major version may change or remove what earlier ones had, a minor version adds features, and a patch fixes bugs. `npm run new-version` moves the changes under "Unreleased" to a new version.
+amp# follows [semantic versioning](https://semver.org): a new major version may change or remove what earlier ones had, a minor version adds features, and a patch fixes bugs. Before 1.0.0, a minor version may also change or remove things. `npm run new-version` moves the changes under "Unreleased" to a new version.
 
 ## Unreleased
 

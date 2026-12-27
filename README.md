@@ -116,10 +116,23 @@ You need [Node.js](https://nodejs.org), [Rust](https://rustup.rs) and the [prere
 - `npm run test-release` makes a release build without installers.
 - `npm run release` makes a release build with installers, in `target/release/bundle`.
 
+### Versions
+
+amp# follows [semantic versioning](https://semver.org):
+
+| Change | Command | Example |
+|---|---|---|
+| Fixes only | `npm run new-version -- patch` | 0.2.0 → 0.2.1 |
+| New features | `npm run new-version -- minor` | 0.2.1 → 0.3.0 |
+| Something is removed or works in an incompatible way, such as a library that an earlier version can't open | `npm run new-version -- major` | 1.3.0 → 2.0.0 |
+| The next pre-release | `npm run new-version -- prerelease` | 1.0.0 → 1.0.1-beta.0 |
+
+Before 1.0.0 the program is in beta, and also incompatible changes raise only the minor version. The command changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Pre-releases aren't offered as updates.
+
 ### Releasing
 
 1. Write the changes under "Unreleased" in [CHANGELOG.md](CHANGELOG.md).
-2. Run `npm run new-version -- minor` (or `major`, `patch`, or a version such as `1.0.0`), and merge the change to `main` with a pull request.
+2. Raise the version as described above, and merge the change to `main` with a pull request.
 3. A workflow then tags the version, builds and tests the installers on every system, and makes a **draft** release.
 4. Publish the draft on GitHub. After that, installed copies find the update.
 
