@@ -4,12 +4,8 @@
 
 .DESCRIPTION
     Mirrors the jobs in .github/workflows:
-      - biome-lint.yml            -> biome ci
-      - main-lint-test-deploy.yml -> npm ci, npm run lint, npm run tauri build
-
-    The Tauri build signs updater artifacts when TAURI_SIGNING_PRIVATE_KEY (and optionally
-    TAURI_SIGNING_PRIVATE_KEY_PASSWORD) is set. Without the key, the bundle step may fail at
-    signing; use -SkipBuild or -NoBundle in that case.
+      - checks.yml  -> npm ci, version check, lint, tests, cargo fmt, clippy and cargo test
+      - release.yml -> npm run tauri build, without signing the updates
 
 .PARAMETER SkipInstall
     Skip "npm ci" (reuse the existing node_modules).
@@ -18,7 +14,7 @@
     Skip the Tauri build step.
 
 .PARAMETER NoBundle
-    Build the app but skip bundling/installers ("tauri build --no-bundle"), which needs no signing key.
+    Build the app but skip bundling/installers ("tauri build --no-bundle").
 
 .EXAMPLE
     ./run-ci-checks.ps1
@@ -88,7 +84,7 @@ function Test-Tool {
 
 Test-Tool node
 Test-Tool npm
-if (-not $SkipBuild) { Test-Tool cargo }
+Test-Tool cargo
 
 $nodeMajor = [int]((node --version).TrimStart('v').Split('.')[0])
 if ($nodeMajor -ne 26) {
@@ -102,7 +98,7 @@ $env:GIT_CONFIG_KEY_1 = 'core.eol';      $env:GIT_CONFIG_VALUE_1 = 'lf'
 
 $failed = $false
 
-# main-lint-test-deploy.yml: Install frontend dependencies
+# checks.yml: Install frontend dependencies
 if (-not $SkipInstall) {
     if (-not (Invoke-CiStep 'Install frontend dependencies (npm ci)' { npm ci })) {
         $failed = $true
@@ -110,21 +106,21 @@ if (-not $SkipInstall) {
 }
 
 if (-not $failed) {
-    # biome-lint.yml: Run Biome
-    if (-not (Invoke-CiStep 'Biome code quality (biome ci)' { npx --no-install biome ci })) { $failed = $true }
-
-    # main-lint-test-deploy.yml: Lint
+    # checks.yml
+    if (-not (Invoke-CiStep 'Version check' { npm run version-check })) { $failed = $true }
     if (-not (Invoke-CiStep 'Lint (npm run lint)' { npm run lint })) { $failed = $true }
+    if (-not (Invoke-CiStep 'Frontend tests (npm test)' { npm test })) { $failed = $true }
+    if (-not (Invoke-CiStep 'Build the frontend (npm run build)' { npm run build })) { $failed = $true }
+    if (-not (Invoke-CiStep 'Rust format (cargo fmt)' { cargo fmt --all --check })) { $failed = $true }
+    if (-not (Invoke-CiStep 'Clippy' { cargo clippy --workspace --all-targets -- -D warnings })) { $failed = $true }
+    if (-not (Invoke-CiStep 'Rust tests (cargo test)' { cargo test --workspace })) { $failed = $true }
 
-    # main-lint-test-deploy.yml: Test deploy
+    # release.yml: Build the installers
     if (-not $SkipBuild) {
         if ($NoBundle) {
             if (-not (Invoke-CiStep 'Test build (tauri build --no-bundle)' { npm run tauri build -- --no-bundle })) { $failed = $true }
         }
         else {
-            if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
-                Write-Warning 'TAURI_SIGNING_PRIVATE_KEY is not set; updater artifact signing may fail. Use -NoBundle to skip bundling.'
-            }
             if (-not (Invoke-CiStep 'Test deploy (tauri build)' { npm run tauri build })) { $failed = $true }
         }
     }

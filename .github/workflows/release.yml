@@ -1,0 +1,130 @@
+name: Release
+
+# Builds, signs and tests the installers on every system. On a tag such as v1.2.3 it also makes a draft release with
+# them and latest.json, which the updater of every installed copy reads. Copies see the update only once the draft has
+# been published on GitHub. version-tag.yml makes the tag when a merged pull request changes the version.
+# Started by hand on a branch, it only builds and tests the installers.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installers:
+    environment: Release
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Git configuration
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install dependencies (ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev build-essential libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev xvfb
+
+      - name: Rust setup
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - name: Setup Node and npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: 'npm'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Version check
+        # Every copy of the version must be the same, and a tag such as v1.2.3 must be the version.
+        run: node scripts/version.mjs check ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+      - name: Build the installers
+        # tauri.signed.conf.json signs the update bundles, so the updater accepts them.
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri -- build --config src-tauri/tauri.signed.conf.json
+
+      - name: Signature check
+        # Every update bundle must be signed with the key of plugins.updater.pubkey in tauri.conf.json.
+        run: node scripts/verify-signatures.mjs
+
+      - name: Install test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a node scripts/test-installer.mjs --yes-change-this-system
+          else
+            node scripts/test-installer.mjs --yes-change-this-system
+          fi
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/macos/*.app.tar.gz
+            target/release/bundle/**/*.sig
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Download the installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          path: target/installers
+
+      - name: Prepare the release
+        run: node scripts/release.mjs target/installers target/release-files
+
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" target/release-files/* --draft $prerelease \
+            --title "amp# ${GITHUB_REF_NAME#v}" --notes-file target/release-notes.md --verify-tag

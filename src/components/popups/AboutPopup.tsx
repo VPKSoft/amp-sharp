@@ -23,7 +23,7 @@ SOFTWARE.
 */
 
 import { DownloadOutlined, ReloadOutlined } from "@ant-design/icons";
-import { getName, getVersion } from "@tauri-apps/api/app";
+import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-shell";
 import { Button, Modal, Progress, Spin, Tooltip } from "antd";
 import classNames from "classnames";
@@ -31,7 +31,14 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { useTauriUpdater } from "../../hooks/UseTauriUpdater";
 import { useTranslate } from "../../localization/Localization";
-import { appUrl, copyrightHolder, copyrightYear, manualDownloadUrl, sourceUrl } from "../../utilities/app/AppInfo";
+import {
+    appTitle,
+    appUrl,
+    copyrightHolder,
+    copyrightYear,
+    manualDownloadUrl,
+    sourceUrl,
+} from "../../utilities/app/AppInfo";
 import { GithubLogo, LogoImage } from "../../utilities/app/Images";
 import { useNotify } from "../../utilities/app/Notify";
 import type { CommonProps } from "../Types";
@@ -44,8 +51,6 @@ type AboutPopupProps = {
     visible: boolean;
     /** Occurs when the popup has been closed. */
     onClose: () => void;
-    /** A  text color for highlighted text. */
-    textColor: string;
 } & CommonProps;
 
 /**
@@ -58,21 +63,15 @@ let AboutPopup = ({ className, id, visible, onClose }: AboutPopupProps) => {
     const [contextHolder, notification] = useNotify();
 
     const [appVersion, setAppVersion] = React.useState("");
-    const [appName, setAppName] = React.useState("");
 
     const [shouldUpdate, manifest, reCheck, download, install, progress, error, errorMessage] = useTauriUpdater(
         !visible
     );
     const busy = progress.phase !== "idle";
 
-    // Get the application name and current version.
+    // Get the current version.
     React.useEffect(() => {
-        const versionPromise = getVersion();
-        const appNamePromise = getName();
-        void Promise.all([versionPromise, appNamePromise]).then(([v, n]) => {
-            setAppName(n);
-            setAppVersion(v);
-        });
+        void getVersion().then(setAppVersion);
     }, []);
 
     // Open the application web site when the corresponding component is clicked.
@@ -134,7 +133,7 @@ let AboutPopup = ({ className, id, visible, onClose }: AboutPopupProps) => {
                 id={id}
                 className={classNames("AboutPopup", className)}
             >
-                <div className="Popup-versionText">{`${appName}, ${translate("copyright")} © ${copyrightYear} ${copyrightHolder}, v.${appVersion}`}</div>
+                <div className="Popup-versionText">{`${appTitle}, ${translate("copyright")} © ${copyrightYear} ${copyrightHolder}, v.${appVersion}`}</div>
                 <div className="Popup-licenseText">{translate("license")}</div>
                 <div className="Popup-licenseContent">
                     {`MIT License
@@ -308,7 +307,7 @@ AboutPopup = styled(AboutPopup)`
         margin-bottom: 10px;
     }
     .Popup-UpdateNotify-text-updates {
-        color: ${p => p.textColor};
+        font-weight: bolder;
     }
     .Popup-ButtonRow {
         display: flex;

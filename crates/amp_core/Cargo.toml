@@ -1,6 +1,6 @@
 [package]
 name = "amp_core"
-version = "0.1.0"
+version.workspace = true
 description = "The playback, queue and search rules of amp#, without user interface, audio or database code"
 edition = "2021"
 license = "MIT"

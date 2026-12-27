@@ -1,6 +1,6 @@
 [package]
 name = "amp"
-version = "0.1.0"
+version.workspace = true
 description = "A music player for large local music collections"
 authors = ["VPKSoft"]
 edition = "2021"
