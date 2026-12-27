@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "amp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "amp_core",
  "amp_library",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "amp_core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "rand",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "amp_library"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "amp_core",
  "jiff",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "amp_player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "amp_core",
  "amp_library",
