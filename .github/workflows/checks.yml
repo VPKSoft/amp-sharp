@@ -2,6 +2,18 @@ name: Checks
 
 on:
   pull_request:
+    # A pull request that changes only these can't change the results. Don't add help/ (it is built into the app),
+    # README.md (a test compares it with the help) or LICENSE (it is in the installers).
+    paths-ignore:
+      - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'CLAUDE.md'
+      - '.idea/**'
+      - '.vscode/**'
+      - 'dep_iu.*'
+      - 'run-ci-checks.ps1'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/version-tag.yml'
   workflow_dispatch:
 
 permissions:
